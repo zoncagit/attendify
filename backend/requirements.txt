@@ -1,23 +1,21 @@
-<<<<<<< HEAD
-fastapi==0.104.1
-uvicorn==0.22.0
-sqlalchemy==2.0.15
-pydantic==2.3.0
-passlib[bcrypt]==1.7.4
-python-jose[cryptography]==3.3.0
-python-dotenv==1.0.0
-alembic==1.11.1
-pymysql==1.0.3
-openpyxl
-=======
-fastapi>=0.100.0
-uvicorn>=0.22.0
-sqlalchemy==2.0.15
-pydantic>=2.7.0
-pydantic-settings==2.9.1
-passlib[bcrypt]>=1.7.4
-python-jose[cryptography]>=3.3.0
-python-dotenv>=1.0.0
-alembic>=1.11.1
-pymysql>=1.0.3
->>>>>>> branch22
+# Python 3.12
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+python-multipart>=0.0.18
+python-socketio>=5.11,<6
+sqlalchemy>=2.0.30,<3
+psycopg[binary]>=3.2,<4
+pgvector>=0.3.6,<1
+alembic>=1.16,<2
+pydantic[email]>=2.7,<3
+pydantic-settings>=2.9,<3
+python-jose[cryptography]>=3.5,<4
+bcrypt>=4.1,<6
+openpyxl>=3.1,<4
+qrcode[pil]>=8,<9
+
+# Face recognition. This TensorFlow release fails to import with the newest numpy.
+tensorflow==2.22.1
+numpy>=2.0,<2.3
+opencv-python-headless>=4.10,<4.13
+h5py>=3.11

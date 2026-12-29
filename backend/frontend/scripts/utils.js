@@ -1,365 +1,148 @@
 import CONFIG from './config.js';
 
+const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** Make text safe to put in HTML. Use it for everything that isn't a constant. */
+export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+const pageName = () => window.location.pathname.split('/').pop() || 'dashboard.html';
+
 const utils = {
-  // Store authentication token
-  setAuthToken(token) {
-    localStorage.setItem(CONFIG.TOKEN_KEY, token);
+  setAuthToken: (token) => localStorage.setItem(CONFIG.TOKEN_KEY, token),
+  getAuthToken: () => localStorage.getItem(CONFIG.TOKEN_KEY),
+  removeAuthToken: () => localStorage.removeItem(CONFIG.TOKEN_KEY),
+
+  /** Go to the login page, and come back here afterwards. */
+  goToLogin() {
+    this.removeAuthToken();
+    const here = pageName() + window.location.search + window.location.hash;
+    window.location.replace(`login.html?next=${encodeURIComponent(here)}`);
   },
 
-  // Get authentication token
-  getAuthToken() {
-    return localStorage.getItem(CONFIG.TOKEN_KEY);
+  /** Where to go after logging in. Only pages of this site are accepted. */
+  nextPage() {
+    const next = new URLSearchParams(window.location.search).get('next') || '';
+    return /^[\w-]+\.html([?#].*)?$/.test(next) ? next : 'dashboard.html';
   },
 
-  // Remove authentication token
-  removeAuthToken() {
-    localStorage.removeItem(CONFIG.TOKEN_KEY);
+  /** For pages that need an account. Returns false if the visitor was sent to log in. */
+  requireLogin() {
+    if (this.getAuthToken()) return true;
+    this.goToLogin();
+    return false;
   },
 
-  // Store user data
-  setUser(user) {
-    localStorage.setItem(CONFIG.USER_KEY, JSON.stringify(user));
+  logout() {
+    this.removeAuthToken();
+    window.location.href = 'login.html';
   },
 
-  // Get user data
-  getUser() {
-    const user = localStorage.getItem(CONFIG.USER_KEY);
-    return user ? JSON.parse(user) : null;
+  /**
+   * Call the API. Returns the reply, or throws an Error with a message to show.
+   * `body` is sent as JSON, or as it is if it is a URLSearchParams.
+   */
+  async api(path, { method = 'GET', body, auth = true, raw = false } = {}) {
+    const headers = {};
+    if (auth) headers.Authorization = `Bearer ${this.getAuthToken()}`;
+    if (body && !(body instanceof URLSearchParams)) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(body);
+    }
+
+    let response;
+    try {
+      response = await fetch(`${CONFIG.API_URL}/api/v1${path}`, { method, headers, body });
+    } catch {
+      throw new Error('Could not reach the server. Please check your connection.');
+    }
+    if (response.ok) {
+      if (raw) return response;
+      return response.status === 204 ? null : response.json();
+    }
+
+    if (response.status === 401 && auth) this.goToLogin();
+    const detail = (await response.json().catch(() => null))?.detail;
+    // Validation errors come as a list.
+    const message = Array.isArray(detail) ? detail[0]?.msg?.replace(/^Value error, /, '') : detail;
+    const error = new Error(message || 'Something went wrong. Please try again.');
+    error.status = response.status;
+    throw error;
   },
 
-  // Remove user data
-  removeUser() {
-    localStorage.removeItem(CONFIG.USER_KEY);
-  },  // Show notification message
   showNotification(message, type = 'success', duration = 5000) {
-    // Get or create notification container
     let container = document.querySelector('.notification-container');
     if (!container) {
       container = document.createElement('div');
       container.className = 'notification-container';
       document.body.appendChild(container);
     }
-
-    // Create notification
+    const icons = { success: 'check-circle', error: 'exclamation-circle', warning: 'exclamation-triangle' };
     const notification = document.createElement('div');
     notification.className = `notification ${type}`;
-    
-    // Set icon based on notification type
-    const icon = type === 'success' ? 'fa-check-circle' :
-                type === 'error' ? 'fa-exclamation-circle' :
-                type === 'warning' ? 'fa-exclamation-triangle' :
-                'fa-info-circle';
-                
+    notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
     notification.innerHTML = `
-      <i class="fas ${icon}"></i>
-      <span class="notification-text">${message}</span>
-      <button class="notification-close" aria-label="Close notification">
-        <i class="fas fa-times"></i>
-      </button>
-    `;
-
-    // Add to container
+      <i class="fas fa-${icons[type] || 'info-circle'}"></i>
+      <span class="notification-text">${esc(message)}</span>
+      <button class="notification-close" aria-label="Close notification"><i class="fas fa-times"></i></button>`;
     container.appendChild(notification);
+    requestAnimationFrame(() => notification.classList.add('show'));
 
-    // Trigger reflow to ensure animation works
-    notification.offsetHeight;
-
-    // Show with animation
-    requestAnimationFrame(() => {
-      notification.classList.add('show');
-    });
-
-    // Add click handler for close button
-    const closeBtn = notification.querySelector('.notification-close');    const removeNotification = () => {
+    const remove = () => {
       notification.classList.remove('show');
-      setTimeout(() => {
-        notification.remove();
-        if (container.children.length === 0) {
-          container.remove();
-        }
-      }, 300);
+      setTimeout(() => notification.remove(), 300);
     };
-
-    // Close on button click
-    closeBtn.addEventListener('click', removeNotification);
-
-    // Auto-remove after duration
-    if (duration > 0) {
-      setTimeout(removeNotification, duration);
-    }
-
-    // Allow manual closing by clicking notification
-    notification.addEventListener('click', (e) => {
-      if (e.target === notification) {
-        removeNotification();
-      }
-    });
+    notification.querySelector('button').addEventListener('click', remove);
+    setTimeout(remove, duration);
   },
 
-  // Make authenticated API calls
-  async fetchWithAuth(endpoint, options = {}) {
-    const token = this.getAuthToken();
-    
-    const defaultHeaders = {
-      'Content-Type': 'application/json',
-      ...(token && { 'Authorization': `Bearer ${token}` })
-    };
-
-    // Prepend API_URL if the endpoint is a relative path
-    const fullUrl = endpoint.startsWith('http') ? endpoint : `${CONFIG.API_URL}${endpoint}`;
-
-    try {
-      const response = await fetch(fullUrl, {
-        ...options,
-        headers: {
-          ...defaultHeaders,
-          ...options.headers
-        }
-      });
-
-      // Handle 401 Unauthorized
-      if (response.status === 401) {
-        this.handleUnauthorized();
-        return { ok: false, data: { message: 'Session expired. Please log in again.' } };
-      }
-
-      // Handle 404 Not Found
-      if (response.status === 404) {
-        return { ok: false, data: { message: 'Resource not found.' } };
-      }
-
-      // Handle 403 Forbidden
-      if (response.status === 403) {
-        return { ok: false, data: { message: 'You do not have permission to perform this action.' } };
-      }
-
-      let data;
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
-        data = await response.json();
-      } else {
-        data = await response.text();
-      }
-
-      return { ok: response.ok, status: response.status, data };
-
-    } catch (error) {
-      console.error('API Error:', error);
-      return { 
-        ok: false, 
-        data: { message: 'Network error occurred. Please check your connection.' }
-      };
-    }
+  showError(error) {
+    // After a 401 the page is already on its way to the login screen.
+    if (error.status !== 401) this.showNotification(error.message, 'error');
   },
 
-  // Handle unauthorized access
-  handleUnauthorized() {
-    this.removeAuthToken();
-    this.removeUser();
-    window.location.href = 'login.html';
-  },
-
-  // Validate email format
-  validateEmail(email) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  },
-
-  // Validate password strength
-  validatePassword(password) {
-    const minLength = 8;
-    const hasUpperCase = /[A-Z]/.test(password);
-    const hasLowerCase = /[a-z]/.test(password);
-    const hasNumbers = /\d/.test(password);
-    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
-
-    const strength = {
-      isValid: password.length >= minLength,
-      score: 0,
-      message: ''
-    };
-
-    if (password.length >= minLength) strength.score++;
-    if (hasUpperCase) strength.score++;
-    if (hasLowerCase) strength.score++;
-    if (hasNumbers) strength.score++;
-    if (hasSpecialChar) strength.score++;
-
-    if (strength.score < 2) {
-      strength.message = 'Weak password';
-    } else if (strength.score < 4) {
-      strength.message = 'Moderate password';
-    } else {
-      strength.message = 'Strong password';
-    }
-
-    return strength;
-  },
-
-  // Format date
-  formatDate(date) {
-    return new Date(date).toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  },
-
-  // Copy to clipboard
-  async copyToClipboard(text) {
+  async copy(text) {
     try {
       await navigator.clipboard.writeText(text);
-      this.showNotification('Copied to clipboard', 'success');
-    } catch (err) {
-      this.showNotification('Failed to copy to clipboard', 'error');
+      this.showNotification('Copied to clipboard', 'success', 2000);
+    } catch {
+      this.showNotification(`Could not copy. The code is ${text}`, 'warning');
     }
   },
 
-  // Logout
-  logout() {
-    this.removeAuthToken();
-    this.removeUser();
-    window.location.href = 'login.html';
-  },
-
-  // Show toast notification
-  showToast(message, type = 'success') {
-    const toast = document.createElement('div');
-    toast.className = `notification ${type} show`;
-    toast.innerHTML = `
-      <span class="notification-text">${message}</span>
-      <button class="notification-close">
-        <i class="fas fa-times"></i>
-      </button>
-    `;
-    
-    const container = document.querySelector('.notification-container') || this.createNotificationContainer();
-    container.appendChild(toast);
-    
-    // Add click handler for close button
-    const closeBtn = toast.querySelector('.notification-close');
-    closeBtn.addEventListener('click', () => this.removeToast(toast, container));
-    
-    // Auto-remove after delay
-    setTimeout(() => this.removeToast(toast, container), 3000);
-  },
-  
-  // Helper to create notification container
-  createNotificationContainer() {
-    const container = document.createElement('div');
-    container.className = 'notification-container';
-    document.body.appendChild(container);
-    return container;
-  },
-  
-  // Helper to remove toast
-  removeToast(toast, container) {
-    toast.classList.remove('show');
-    setTimeout(() => {
-      toast.remove();
-      if (container && container.children.length === 0) {
-        container.remove();
-      }
-    }, 300);
-  }
+  validateEmail: (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
 };
 
-export default utils; 
+export default utils;
 
-// Common utility functions used across the application
-
-export function updateCurrentDate() {
-  const dateElement = document.getElementById('currentDateDisplay');
-  if (dateElement) {
-    const now = new Date();
-    const options = {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    };
-    dateElement.textContent = now.toLocaleDateString('en-US', options);
-  }
+export function openModal(id) {
+  const modal = document.getElementById(id);
+  modal.closest('.modal-overlay').classList.add('active');
+  modal.classList.add('active');
+  modal.querySelector('input')?.focus();
 }
 
-export function closeAllModals() {
-  const modalOverlays = document.querySelectorAll('.modal-overlay');
-  const modals = document.querySelectorAll('.modal');
+export function closeModals() {
+  document.querySelectorAll('.modal-overlay, .modal').forEach((el) => el.classList.remove('active'));
+}
 
-  modalOverlays.forEach(overlay => {
-    overlay.classList.remove('active');
+/** Close modals with [data-close] buttons, a click outside, or Escape. */
+export function setupModals() {
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]') || e.target.classList.contains('modal-overlay')) closeModals();
   });
-
-  modals.forEach(modal => {
-    modal.classList.remove('active');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeModals();
   });
 }
 
-export function generateUniqueCode(prefix = 'GRP') {
-  const timestamp = Date.now().toString(36);
-  const randomStr = Math.random().toString(36).substring(2, 5);
-  return `${prefix}${timestamp}${randomStr}`.toUpperCase();
-}
-
-// Keep this export for backward compatibility
-export function showToast(message, type = 'success') {
-  const utils = new Utils();
-  utils.showToast(message, type);
-}
-
-export function copyToClipboard(text, successCallback) {
-  navigator.clipboard.writeText(text)
-    .then(() => {
-      if (successCallback) {
-        successCallback();
-      }
-    })
-    .catch(err => {
-      console.error('Copy failed:', err);
-      showToast('Failed to copy text', 'error');
-    });
-}
-
-export function openModal(modalId, overlayId) {
-  const modal = document.getElementById(modalId);
-  const overlay = document.getElementById(overlayId);
-  
-  if (modal && overlay) {
-    modal.classList.add('active');
-    overlay.classList.add('active');
+/** Run an action from a button: block double clicks and show errors. */
+export async function runAction(button, action) {
+  button.disabled = true;
+  try {
+    await action();
+  } catch (error) {
+    utils.showError(error);
+  } finally {
+    button.disabled = false;
   }
 }
-
-export function closeModal(modalId, overlayId) {
-  const modal = document.getElementById(modalId);
-  const overlay = document.getElementById(overlayId);
-  
-  if (modal && overlay) {
-    modal.classList.remove('active');
-    overlay.classList.remove('active');
-  }
-}
-
-export function showError(errorElement, message) {
-  if (errorElement) {
-    errorElement.textContent = message;
-    errorElement.style.display = 'block';
-  }
-}
-
-export function hideError(errorElement) {
-  if (errorElement) {
-    errorElement.textContent = '';
-    errorElement.style.display = 'none';
-  }
-}
-
-export function validateInput(input, errorElement, message) {
-  if (!input || !input.trim()) {
-    showError(errorElement, message);
-    return false;
-  }
-  hideError(errorElement);
-  return true;
-} 

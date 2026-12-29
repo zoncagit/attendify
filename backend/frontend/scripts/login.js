@@ -1,4 +1,3 @@
-import CONFIG from './config.js';
 import utils from './utils.js';
 
 document.addEventListener('DOMContentLoaded', function() {//waiting until the entire html document is loaded
@@ -75,44 +74,20 @@ document.addEventListener('DOMContentLoaded', function() {//waiting until the en
       button.classList.add('loading');
       button.disabled = true;
 
-      try  {
-        // Préparation des données encodées en URL, comme attendu par FastAPI OAuth2PasswordRequestForm
-        const formData = new URLSearchParams();
-        formData.append('username', emailInput.value);
-        formData.append('password', passwordInput.value);
-    
-        // Envoi de la requête POST vers l'API FastAPI
-        const response = await fetch('http://127.0.0.1:8000/api/v1/auth/login', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: formData
+      try {
+        const { access_token } = await utils.api('/auth/login', {
+          method: 'POST',
+          auth: false,
+          // The API expects OAuth2 form fields.
+          body: new URLSearchParams({ username: emailInput.value, password: passwordInput.value }),
         });
-    
-        const data = await response.json();
-    
-        if (response.ok && data.access_token) {
-            console.log('Login successful, received token:', data.access_token);
-            // Sauvegarder le token et l'utilisateur
-            utils.setAuthToken(data.access_token);
-            console.log('Token stored in localStorage:', localStorage.getItem('attendify_token'));
-            utils.setUser(data.user);
-    
-            utils.showNotification('Login successful! Redirecting...', 'success');
-    
-            setTimeout(() => {
-                window.location.href = 'dashboard.html';
-            }, 1500);
-        } else {
-            throw new Error(data.detail || 'Login failed');
-        }
-    
-    } catch (error) {
-        utils.showNotification(error.message || 'Login failed. Please try again.', 'error');
+        utils.setAuthToken(access_token);
+        window.location.href = utils.nextPage();
+      } catch (error) {
+        utils.showNotification(error.message, 'error');
         button.classList.remove('loading');
         button.disabled = false;
-    }
+      }
     
   });
 

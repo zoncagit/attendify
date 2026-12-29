@@ -1,9 +1,6 @@
-import CONFIG from './config.js';
 import utils from './utils.js';
 
 document.addEventListener("DOMContentLoaded", function () {
-  console.log("DOM Content Loaded");
-  
   const signupForm = document.getElementById("signupForm");
   const firstNameInput = document.getElementById("firstName");
   const lastNameInput = document.getElementById("lastName");
@@ -122,7 +119,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Form validation
   confirmPasswordInput.addEventListener("input", function () {
-    const errorMessage = this.parentElement.querySelector(".error-message");
+    const errorMessage = this.closest(".form-group").querySelector(".error-message");
     if (this.value !== passwordInput.value && this.value !== "") {
       this.classList.add("error");
       if (errorMessage) errorMessage.style.display = "block";
@@ -133,7 +130,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   emailInput.addEventListener("input", function () {
-    const errorMessage = this.parentElement.querySelector(".error-message");
+    const errorMessage = this.closest(".form-group").querySelector(".error-message");
     if (!utils.validateEmail(this.value) && this.value !== "") {
       this.classList.add("error");
       if (errorMessage) errorMessage.style.display = "block";
@@ -144,7 +141,7 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   passwordInput.addEventListener("input", function() {
-    const errorMessage = this.parentElement.querySelector(".error-message");
+    const errorMessage = this.closest(".form-group").querySelector(".error-message");
     if (this.value.length > 0 && this.value.length < 8) {
       this.classList.add("error");
       if (errorMessage) errorMessage.style.display = "block";
@@ -168,7 +165,7 @@ document.addEventListener("DOMContentLoaded", function () {
     ];
 
     validations.forEach(({ input, condition }) => {
-      const errorMessage = input.parentElement.querySelector(".error-message");
+      const errorMessage = input.closest(".form-group").querySelector(".error-message");
       if (condition) {
         input.classList.add("error");
         if (errorMessage) errorMessage.style.display = "block";
@@ -187,25 +184,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
     try {
       // Send signup request to backend
-      const { ok, data } = await utils.fetchWithAuth('http://127.0.0.1:8000/api/v1/auth/signup', {
+      await utils.api('/auth/signup', {
         method: 'POST',
-        body: JSON.stringify({
+        auth: false,
+        body: {
           name: firstNameInput.value.trim(),      
           prenom: lastNameInput.value.trim(), 
           email: emailInput.value.trim(),
           password: passwordInput.value
-        })
+        }
       });
 
-      if (ok) {
-        // Show verification modal
-        verificationEmail.textContent = emailInput.value;
-        emailVerificationModal.classList.add("active");
-        codeDigits[0].focus();
-        startResendTimer();
-      } else {
-        throw new Error(data.message || 'Signup failed');
-      }
+      verificationEmail.textContent = emailInput.value;
+      verificationError.style.display = "none";
+      emailVerificationModal.classList.add("active");
+      codeDigits[0].focus();
+      startResendTimer();
     } catch (error) {
       utils.showNotification(error.message, 'error');
     } finally {
@@ -231,24 +225,17 @@ document.addEventListener("DOMContentLoaded", function () {
     verifyCodeBtn.disabled = true;
 
     try {
-      const { ok, data } = await utils.fetchWithAuth('http://127.0.0.1:8000/api/v1/auth/verify', {
+      const { access_token } = await utils.api('/auth/verify', {
         method: 'POST',
-        body: JSON.stringify({
-          email: emailInput.value,
-          verification_code: enteredCode
-        })
+        auth: false,
+        body: { email: emailInput.value.trim(), verification_code: enteredCode }
       });
-
-      if (ok) {
-        utils.setAuthToken(data.token);
-        utils.setUser(data.user);
-        completeSignup();
-      } else {
-        verificationError.textContent = data.message || "Verification failed. Please try again.";
-        verificationError.style.display = "block";
-      }
+      utils.setAuthToken(access_token);
+      completeSignup();
     } catch (error) {
-      verificationError.textContent = "An error occurred. Please try again.";
+      codeDigits.forEach(digit => { digit.value = ""; });
+      codeDigits[0].focus();
+      verificationError.textContent = error.message;
       verificationError.style.display = "block";
     } finally {
       verifyCodeBtn.classList.remove("loading");
@@ -256,18 +243,21 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  let resendInterval;
+
   function startResendTimer() {
+    clearInterval(resendInterval);
     let timeLeft = 60;
     resendCountdown.textContent = timeLeft;
     resendCodeBtn.disabled = true;
     resendTimer.style.display = "block";
 
-    const timer = setInterval(() => {
+    resendInterval = setInterval(() => {
       timeLeft--;
       resendCountdown.textContent = timeLeft;
 
       if (timeLeft <= 0) {
-        clearInterval(timer);
+        clearInterval(resendInterval);
         resendCodeBtn.disabled = false;
         resendTimer.style.display = "none";
       }
@@ -280,19 +270,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   resendCodeBtn.addEventListener("click", async function () {
     try {
-      const { ok, data } = await utils.fetchWithAuth('http://127.0.0.1:8000/api/v1/auth/resend-verification', {
+      await utils.api('/auth/resend-verification', {
         method: 'POST',
-        body: JSON.stringify({
-          email: emailInput.value
-        })
+        auth: false,
+        body: { email: emailInput.value.trim() }
       });
-
-      if (ok) {
-        utils.showNotification('Verification code resent successfully');
-        startResendTimer();
-      } else {
-        throw new Error(data.message || 'Failed to resend code');
-      }
+      utils.showNotification('A new code has been sent');
+      startResendTimer();
     } catch (error) {
       utils.showNotification(error.message, 'error');
     }
@@ -305,7 +289,7 @@ document.addEventListener("DOMContentLoaded", function () {
     utils.showNotification('Account created successfully! Redirecting...');
     
     setTimeout(() => {
-      window.location.href = "face-setup.html?from=signup";
+      window.location.href = "face-setup.html";
     }, 1500);
   }
 });

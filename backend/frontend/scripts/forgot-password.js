@@ -1,4 +1,3 @@
-import CONFIG from './config.js';
 import utils from './utils.js';
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -36,30 +35,15 @@ document.addEventListener('DOMContentLoaded', function() {
     sendResetLinkBtn.disabled = true;
     
     try {
-      const { ok, data } = await utils.fetchWithAuth(`http://127.0.0.1:8000/api/v1/auth/request-password-reset`, {
+      await utils.api('/auth/request-password-reset', {
         method: 'POST',
-        body: JSON.stringify({
-          email: emailInput.value.trim()
-        })
+        auth: false,
+        body: { email: emailInput.value.trim() }
       });
-
-      if (ok) {
-        //show success message
-        successMessage.classList.add('show');
-        resetForm.style.opacity = '0.5';
-        sendResetLinkBtn.style.display = 'none';
-
-        //redirect to reset password page with both email and token
-        if (data && data.resetToken) {
-          setTimeout(() => {
-            window.location.href = `reset-password.html?email=${encodeURIComponent(emailInput.value)}&token=${encodeURIComponent(data.resetToken)}`;
-          }, 2000);
-        } else {
-          throw new Error('Reset token not received from server');
-        }
-      } else {
-        throw new Error(data.message || 'Failed to send reset link');
-      }
+      // The link in the email leads to the reset page.
+      successMessage.classList.add('show');
+      resetForm.style.opacity = '0.5';
+      sendResetLinkBtn.style.display = 'none';
     } catch (error) {
       emailInput.classList.add('error');
       errorMessage.textContent = error.message || 'An error occurred. Please try again.';

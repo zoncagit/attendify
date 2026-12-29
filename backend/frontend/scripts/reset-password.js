@@ -1,4 +1,3 @@
-import CONFIG from './config.js';
 import utils from './utils.js';
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -156,65 +155,15 @@ document.addEventListener('DOMContentLoaded', function() {
     button.disabled = true;
     
     try {
-      // Create FormData object
-      const formData = new FormData();
-      formData.append('token', token);
-      formData.append('new_password', newPasswordInput.value);
-      formData.append('confirm_password', confirmNewPasswordInput.value);
-
-      const response = await fetch(`${CONFIG.API_URL.split('/docs')[0]}/api/v1/auth/reset-password`, {
+      await utils.api('/auth/reset-password', {
         method: 'POST',
-        headers: {
-          'Cache-Control': 'no-cache'
-        },
-        body: formData
+        auth: false,
+        body: { token, new_password: newPasswordInput.value },
       });
-
-      if (response.ok) {
-        // Hide any error messages
-        const errorMessages = document.querySelectorAll('.error-message');
-        errorMessages.forEach(msg => msg.style.display = 'none');
-        
-        // Remove error classes
-        newPasswordInput.classList.remove('error');
-        confirmNewPasswordInput.classList.remove('error');
-        
-        // Show success message
-        successMessage.classList.add('show');
-        
-        // Redirect to login page after delay
-        setTimeout(() => {
-          window.location.href = 'login.html';
-        }, 2000);
-      } else {
-        const contentType = response.headers.get('content-type');
-        let errorMessage;
-        
-        if (contentType && contentType.includes('application/json')) {
-          const data = await response.json();
-          errorMessage = data.detail || 'Password reset failed. Please try again.';
-        } else {
-          errorMessage = 'Password reset failed. Please try again.';
-        }
-
-        // Handle specific error cases
-        switch (response.status) {
-          case 400:
-            // Handle validation errors
-            if (errorMessage.includes('token')) {
-              window.location.href = 'forgot-password.html';
-              return;
-            }
-            break;
-          case 500:
-            errorMessage = 'An error occurred on the server. Please try again later.';
-            break;
-        }
-        
-        utils.showNotification(errorMessage, 'error');
-      }
+      successMessage.classList.add('show');
+      setTimeout(() => { window.location.href = 'login.html'; }, 2000);
     } catch (error) {
-      utils.showNotification('Network error. Please check your connection and try again.', 'error');
+      utils.showNotification(error.message, 'error');
     } finally {
       button.classList.remove('loading');
       button.disabled = false;
