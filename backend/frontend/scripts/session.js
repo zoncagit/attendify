@@ -32,10 +32,12 @@ function render() {
     }).join('') || '<li class="muted">No students found.</li>';
 }
 
-async function refresh() {
-  session = await utils.api(path);
+const load = (options, onData = () => {}) => utils.load(path, (data) => {
+  session = data;
   render();
-}
+  onData();
+}, options);
+const refresh = () => load({ fresh: true });
 
 /** Repeat a task until the session ends. After an error, show it and slow down. */
 async function repeat(task, onError) {
@@ -152,8 +154,17 @@ if (utils.requireLogin()) {
   byId('roster').addEventListener('click', ({ target }) => {
     if (!target.dataset.student) return;
     runAction(target, async () => {
-      await utils.api(`${path}/attendance/${target.dataset.student}`, { method: 'PUT', body: { status: target.dataset.status } });
-      await refresh();
+      const { student, status } = target.dataset;
+      // Show it at once. The refresh takes it back if it couldn't be saved.
+      Object.assign(session.roster.find((r) => r.user_id === Number(student)), { status, method: 'manual' });
+      session.present_count = session.roster.filter((r) => r.status === 'present').length;
+      utils.remember(path, session);
+      render();
+      try {
+        await utils.api(`${path}/attendance/${student}`, { method: 'PUT', body: { status } });
+      } finally {
+        await refresh();
+      }
     });
   });
   byId('end').addEventListener('click', () => {
@@ -166,13 +177,18 @@ if (utils.requireLogin()) {
       label: 'End session',
     }, async () => {
       await utils.api(`${path}/end`, { method: 'POST' });
+      utils.forget(path);
+      utils.forget('/classes');
       running = false;
       window.dispatchEvent(new Event('session-ended'));
       window.location.href = `class.html?id=${session.class_id}`;
     });
   });
 
-  refresh().then(() => {
+  let started = false;
+  load({}, () => {
+    if (started) return;
+    started = true;
     const open = !session.ended_at;
     byId('title').textContent = session.topic || 'Attendance';
     byId('about').textContent = `${session.class_name}, ${session.group_name || 'whole class'}${open ? '' : '. This session has ended.'}`;

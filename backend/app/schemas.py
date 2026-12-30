@@ -150,6 +150,21 @@ class SessionDetail(SessionOut):
     roster: list[RosterEntry]
 
 
+class MyClassesOut(BaseModel):
+    """Everything on the classes page."""
+
+    teaching: list[TutoredClassOut]
+    taking: list[EnrolledClassOut]
+
+
+class ClassOverviewOut(ClassOut):
+    """Everything on the page of a class."""
+
+    groups: list[GroupOut]
+    students: list[StudentOut]
+    sessions: list[SessionOut]
+
+
 class QrOut(BaseModel):
     image: str
     url: str

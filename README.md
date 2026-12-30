@@ -31,6 +31,12 @@ HTTPS address. On the free plans:
   `SMTP_PASSWORD` and `EMAIL_FROM`, and set `EMAIL_VERIFICATION` to `true`. Free
   Render services can't use SMTP ports 25, 465 and 587.
 
+- Two demo accounts are created, `teacher@demo.example` and
+  `student@demo.example`. `DEMO_PASSWORD_HASH` in [render.yaml](render.yaml) is
+  the bcrypt hash of their password. Replace it with your own, or remove it.
+- Create the Neon project in the same region as the Render service. Open
+  `/health` to check: `database_ms` should be a few milliseconds.
+
 `backend/Dockerfile.hosting` converts the face model so that it runs without
 TensorFlow, with the same results in much less memory. A new model in
 `backend/ai/model/` is converted the next time the app is deployed; set
@@ -74,6 +80,7 @@ as Live Server on ports 5500 to 5599, while the app runs on port 8000.
 | "The server could not load the recognition model" | Check `FACE_MODEL_PATH`. The reason is in the app's log, and `/health` shows the state. |
 | The camera doesn't start on a phone | Browsers only allow the camera over HTTPS or on localhost. |
 | "Cannot connect to the server. Retrying" behind a proxy | Forward WebSockets and the `Host` header, and set `PUBLIC_URL`. |
+| Changes to the pages don't show up on a hosted site | Pages are kept on the device and updated in the background. Open a page twice after a deploy. |
 | "Face found, but not recognised" | The connection works. The model's distance is above `FACE_THRESHOLD`. |
 
 If you create the database yourself, enabling pgvector takes a superuser: run

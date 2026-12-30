@@ -19,10 +19,12 @@ from app.models import (
 from app.schemas import (
     ClassIn,
     ClassOut,
+    ClassOverviewOut,
     EnrolledClassOut,
     GroupIn,
     GroupOut,
     MoveStudentIn,
+    MyClassesOut,
     SessionIn,
     SessionOut,
     StudentOut,
@@ -60,6 +62,11 @@ def create_class(data: ClassIn, user: User = Depends(get_current_user), db: Sess
     db.add(cls)
     db.commit()
     return cls
+
+
+@router.get("", response_model=MyClassesOut)
+def my_classes(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return MyClassesOut(teaching=tutored_classes(user, db), taking=enrolled_classes(user, db))
 
 
 @router.get("/tutored", response_model=list[TutoredClassOut])
@@ -127,6 +134,18 @@ def join_class(group_code: str, user: User = Depends(get_current_user), db: Sess
 @router.get("/{class_id}", response_model=ClassOut)
 def get_class(class_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return owned_class(db, class_id, user)
+
+
+@router.get("/{class_id}/overview", response_model=ClassOverviewOut)
+def class_overview(class_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    cls = owned_class(db, class_id, user)
+    return ClassOverviewOut(
+        class_id=class_id,
+        class_name=cls.class_name,
+        groups=list_groups(class_id, user, db),
+        students=list_students(class_id, user, db),
+        sessions=list_sessions(class_id, user, db),
+    )
 
 
 @router.delete("/{class_id}", status_code=status.HTTP_204_NO_CONTENT)

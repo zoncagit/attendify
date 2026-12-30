@@ -32,6 +32,7 @@ if (utils.requireLogin()) {
     await modelReady(() => say('Loading the recognition model. This takes a few seconds.'));
     say('Saving.');
     await socket.request('setup_face', { images });
+    utils.forget(); // others now see that the face is set up
     stopCamera(video);
     socket.close();
     byId('camera').hidden = true;

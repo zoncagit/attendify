@@ -5,12 +5,21 @@ const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&
 /** Make text safe to put in HTML. Use it for everything that isn't a constant. */
 export const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
+const MEMORY = 'attendify:';
+const changes = {}; // how often each path was remembered on this page
+
 const pageName = () => window.location.pathname.split('/').pop() || 'dashboard.html';
 
 const utils = {
-  setAuthToken: (token) => localStorage.setItem(CONFIG.TOKEN_KEY, token),
+  setAuthToken(token) {
+    this.forget();
+    localStorage.setItem(CONFIG.TOKEN_KEY, token);
+  },
   getAuthToken: () => localStorage.getItem(CONFIG.TOKEN_KEY),
-  removeAuthToken: () => localStorage.removeItem(CONFIG.TOKEN_KEY),
+  removeAuthToken() {
+    this.forget();
+    localStorage.removeItem(CONFIG.TOKEN_KEY);
+  },
 
   /** Go to the login page, and come back here afterwards. */
   goToLogin() {
@@ -67,6 +76,46 @@ const utils = {
     const error = new Error(message || 'Something went wrong. Please try again.');
     error.status = response.status;
     throw error;
+  },
+
+  // Replies are remembered until the tab is closed or someone logs out, so that
+  // pages can show something at once while they ask for the latest.
+  recall(path) {
+    try {
+      return JSON.parse(sessionStorage.getItem(MEMORY + path));
+    } catch {
+      return null;
+    }
+  },
+  remember(path, data) {
+    changes[path] = (changes[path] || 0) + 1;
+    try {
+      sessionStorage.setItem(MEMORY + path, JSON.stringify(data));
+    } catch { /* full or blocked: pages just wait for the server */ }
+  },
+  /** Forget everything that starts with this path. */
+  forget(prefix = '') {
+    try {
+      Object.keys(sessionStorage).filter((k) => k.startsWith(MEMORY + prefix)).forEach((k) => sessionStorage.removeItem(k));
+    } catch { /* blocked: there is nothing to forget */ }
+  },
+
+  /** Get data and show it with render(data): first what is remembered, then what changed. */
+  async load(path, render, { fresh = false } = {}) {
+    const known = fresh ? null : this.recall(path);
+    if (known) render(known);
+    const before = changes[path];
+    const data = await this.api(path);
+    // Something newer was shown while this was on its way.
+    if (changes[path] !== before) return;
+    this.remember(path, data);
+    if (JSON.stringify(data) !== JSON.stringify(known)) render(data);
+  },
+
+  /** Get data for a page that will probably be opened next. */
+  async prefetch(path) {
+    if (this.recall(path)) return;
+    await this.api(path).then((data) => this.remember(path, data)).catch(() => {});
   },
 
   /** Show a short message in the corner of the page. */
@@ -170,3 +219,6 @@ export function confirmAction({ title, text, label }, action) {
   dialog.addEventListener('close', () => dialog.remove());
   dialog.showModal();
 }
+
+// See app/sw.js. Only when this app itself serves the pages.
+if (!CONFIG.API_URL) navigator.serviceWorker?.register('/sw.js').catch(() => {});

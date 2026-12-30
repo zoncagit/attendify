@@ -49,6 +49,8 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
+html { background: var(--page); }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 

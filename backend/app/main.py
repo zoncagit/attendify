@@ -1,6 +1,7 @@
 import logging
 import sys
 import threading
+import time
 from contextlib import asynccontextmanager
 
 import socketio
@@ -8,14 +9,15 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app import pages
 from app.config import BACKEND_DIR, LOCAL_ORIGIN, get_settings
-from app.database import engine
+from app.database import SessionLocal, engine
 from app.realtime.server import sio
 from app.routers import auth, classes, sessions, users
+from app.services.demo import create_demo
 from app.services.face import ModelUnavailable, get_face_service
 
 logging.basicConfig(level=logging.INFO)
@@ -48,6 +50,10 @@ def _open_database() -> bool:
 async def lifespan(_: FastAPI):
     if not _open_database():
         sys.exit(1)
+    if settings.demo_password_hash:
+        with SessionLocal() as db:
+            if create_demo(db, settings.demo_password_hash):
+                logger.info("Created the demo accounts")
     # In the background, so that the pages are available straight away.
     threading.Thread(target=_load_model, daemon=True).start()
     logger.info("Attendify is ready. Open %s", settings.public_url)
@@ -81,9 +87,13 @@ for router in (auth.router, users.router, classes.router, sessions.router):
 @app.get("/health", tags=["Health"])
 def health():
     with engine.connect() as db:
+        started = time.perf_counter()
         db.execute(text("SELECT 1"))
-    return {"status": "ok", "face_recognition": get_face_service().status}
+        took = time.perf_counter() - started
+    # More than a few milliseconds means that the database is in another region.
+    return {"status": "ok", "face_recognition": get_face_service().status, "database_ms": round(took * 1000, 1)}
 
 
 app.mount("/socket.io", socketio.ASGIApp(sio))
-app.mount("/", StaticFiles(directory=BACKEND_DIR / "frontend", html=True), name="frontend")
+app.include_router(pages.router)
+app.mount("/", pages.Pages(directory=pages.FRONTEND, html=True), name="frontend")

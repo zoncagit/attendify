@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     email_from: str = ""
     email_from_name: str = "Attendify"
 
+    # Creates two demo accounts with this bcrypt hash of their password, see
+    # app/services/demo.py. Empty for none.
+    demo_password_hash: str = ""
+
     # Face recognition. Everything needed to swap the model is here.
     face_model_path: Path = BACKEND_DIR / "ai/model/trained_embedding_model_retrainedv4.keras"
     face_cascade_path: Path = BACKEND_DIR / "ai/haarcascade_frontalface_default.xml"

@@ -19,3 +19,7 @@ services:
       # Set this to true once SMTP_SERVER, SMTP_USER, SMTP_PASSWORD and EMAIL_FROM are set.
       - key: EMAIL_VERIFICATION
         value: "false"
+      # Creates teacher@demo.example and student@demo.example. This is the bcrypt
+      # hash of their password. Use your own, or remove this for no demo accounts.
+      - key: DEMO_PASSWORD_HASH
+        value: "$2b$10$o.pdtp9OuvMiJl3nGHNKJOCRGG.BzDFxjtb5yzvPvp4uW1ftSeaHK"

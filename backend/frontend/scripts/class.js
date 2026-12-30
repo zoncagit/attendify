@@ -127,11 +127,14 @@ function openStudent(id) {
 }
 
 // --- Page ---
-async function load() {
-  [groups, students, sessions] = await Promise.all(
-    ['groups', 'students', 'sessions'].map((path) => utils.api(`${base}/${path}`)),
-  );
-  sessions.reverse(); // oldest first, like on paper
+let overview = null;
+
+function render(data) {
+  overview = data;
+  ({ groups, students } = data);
+  sessions = [...data.sessions].reverse(); // oldest first, like on paper
+  byId('className').textContent = data.class_name;
+  document.title = `${data.class_name} - Attendify`;
   renderFilters();
   renderRegister();
   renderGroups();
@@ -139,6 +142,23 @@ async function load() {
   byId('openSession').hidden = !open;
   byId('startSession').hidden = Boolean(open);
   if (open) byId('openSession').href = `session.html?id=${open.session_id}`;
+}
+
+const load = (options = { fresh: true }) => utils.load(`${base}/overview`, render, options);
+
+/** Show a changed mark at once, and take it back if it can't be saved. */
+async function changeMark({ student: id, session }, status) {
+  const student = students.find((s) => s.user_id === Number(id));
+  student.marks[session] = status;
+  student.present = Object.values(student.marks).filter((m) => m === 'present').length;
+  utils.remember(`${base}/overview`, overview);
+  renderRegister();
+  try {
+    await utils.api(`/sessions/${session}/attendance/${id}`, { method: 'PUT', body: { status } });
+  } catch (error) {
+    utils.showError(error);
+    await load();
+  }
 }
 
 async function exportToExcel() {
@@ -166,13 +186,7 @@ if (utils.requireLogin()) {
   byId('markMenu').addEventListener('click', ({ target }) => {
     if (!target.dataset.status) return;
     byId('markMenu').hidePopover();
-    runAction(target, async () => {
-      await utils.api(`/sessions/${editing.session}/attendance/${editing.student}`, {
-        method: 'PUT',
-        body: { status: target.dataset.status },
-      });
-      await load();
-    });
+    changeMark(editing, target.dataset.status).catch((e) => utils.showError(e));
   });
   byId('groups').addEventListener('click', onGroupClick);
   onSubmit(byId('addGroup'), async ({ groupName }) => {
@@ -190,6 +204,15 @@ if (utils.requireLogin()) {
     const session = await utils.api(`${base}/sessions`, {
       method: 'POST',
       body: { method: method.value, group_id: Number(sessionGroup.value) || null, topic: topic.value.trim() || null },
+    });
+    // The session page can already show who is expected.
+    const expected = students.filter((s) => !session.group_id || s.group_id === session.group_id);
+    utils.remember(`/sessions/${session.session_id}`, {
+      ...session,
+      class_name: overview.class_name,
+      group_name: groups.find((g) => g.group_id === session.group_id)?.group_name ?? null,
+      present_count: 0,
+      roster: expected.map((s) => ({ user_id: s.user_id, name: fullName(s), status: null, method: null, marked_at: null, has_face: s.has_face })),
     });
     window.location.href = `session.html?id=${session.session_id}`;
   });
@@ -215,10 +238,7 @@ if (utils.requireLogin()) {
     });
   });
 
-  Promise.all([utils.api(base), load()]).then(([cls]) => {
-    byId('className').textContent = cls.class_name;
-    document.title = `${cls.class_name} - Attendify`;
-  }).catch((error) => {
+  load({}).then(() => utils.prefetch('/classes')).catch((error) => {
     byId('className').textContent = error.status === 404 ? 'Class not found' : 'Could not load this class';
     utils.showError(error);
   });

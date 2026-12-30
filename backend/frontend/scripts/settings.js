@@ -2,6 +2,7 @@ import utils, { byId, confirmAction, onSubmit } from './utils.js';
 import { setupHeader } from './layout.js';
 
 function show(user) {
+  utils.remember('/users/me', user);
   byId('name').value = user.name;
   byId('prenom').value = user.prenom;
   byId('email').textContent = user.email;
@@ -15,7 +16,7 @@ function show(user) {
 
 if (utils.requireLogin()) {
   setupHeader('Settings');
-  utils.api('/users/me').then(show).catch((e) => utils.showError(e));
+  utils.load('/users/me', show).then(() => utils.prefetch('/classes')).catch((e) => utils.showError(e));
   onSubmit(byId('profile'), async ({ name, prenom }) => {
     show(await utils.api('/users/me', { method: 'PATCH', body: { name: name.value, prenom: prenom.value } }));
     utils.notify('Name saved');

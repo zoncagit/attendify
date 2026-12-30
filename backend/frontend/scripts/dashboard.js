@@ -4,8 +4,7 @@ import { setupHeader } from './layout.js';
 const table = (head, rows) => `
   <div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 
-async function loadTeaching() {
-  const classes = await utils.api('/classes/tutored');
+function renderTeaching(classes) {
   byId('teaching').innerHTML = classes.length ? table(
     '<th>Class</th><th class="num optional">Groups</th><th class="num">Students</th><th></th>',
     classes.map((c) => `
@@ -18,8 +17,7 @@ async function loadTeaching() {
   ) : '<p class="empty">You are not teaching any classes. Create one, then add a group to get a code for your students.</p>';
 }
 
-async function loadTaking() {
-  const classes = await utils.api('/classes/enrolled');
+function renderTaking(classes) {
   byId('taking').innerHTML = classes.length ? table(
     '<th>Class</th><th class="optional">Group</th><th class="num">Attended</th><th></th>',
     classes.map((c) => `
@@ -32,10 +30,21 @@ async function loadTaking() {
   ) : '<p class="empty">You are not taking any classes. Ask your teacher for a group code to join one.</p>';
 }
 
+const load = (options) => utils.load('/classes', ({ teaching, taking }) => {
+  renderTeaching(teaching);
+  renderTaking(taking);
+}, options);
+
+/** Get the pages that can be opened from here ready. */
+async function prepare() {
+  const { teaching = [] } = utils.recall('/classes') ?? {};
+  for (const c of teaching.slice(0, 5)) await utils.prefetch(`/classes/${c.class_id}/overview`);
+  await utils.prefetch('/users/me');
+}
+
 if (utils.requireLogin()) {
   setupHeader('Classes');
-  loadTeaching().catch((e) => utils.showError(e));
-  loadTaking().catch((e) => utils.showError(e));
+  load().then(prepare).catch((e) => utils.showError(e));
 
   byId('createClass').addEventListener('click', () => byId('createDialog').showModal());
   byId('joinClass').addEventListener('click', () => byId('joinDialog').showModal());
@@ -46,7 +55,7 @@ if (utils.requireLogin()) {
   onDialogSubmit(byId('joinDialog'), async ({ groupCode }) => {
     const cls = await utils.api(`/classes/join/${encodeURIComponent(groupCode.value.trim())}`, { method: 'POST' });
     utils.notify(`You joined ${cls.class_name}`);
-    await loadTaking();
+    await load({ fresh: true });
   });
   byId('teaching').addEventListener('click', ({ target }) => {
     const { delete: id, name } = target.dataset;
@@ -57,7 +66,7 @@ if (utils.requireLogin()) {
       label: 'Delete class',
     }, async () => {
       await utils.api(`/classes/${id}`, { method: 'DELETE' });
-      await loadTeaching();
+      await load({ fresh: true });
     });
   });
   byId('taking').addEventListener('click', ({ target }) => {
@@ -65,7 +74,7 @@ if (utils.requireLogin()) {
     if (!id) return;
     confirmAction({ title: `Leave ${name}?`, text: 'You can join again with a group code.', label: 'Leave class' }, async () => {
       await utils.api(`/classes/${id}/leave`, { method: 'DELETE' });
-      await loadTaking();
+      await load({ fresh: true });
     });
   });
 }
