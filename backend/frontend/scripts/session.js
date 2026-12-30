@@ -59,15 +59,19 @@ function drawFaces({ faces, width, height }) {
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   ctx.lineWidth = 3;
-  ctx.font = '600 18px "Libre Franklin", sans-serif';
+  ctx.font = '600 18px system-ui, Inter, sans-serif';
   faces.forEach(({ box: [x, y, w, h], status, name }) => {
     const label = status === 'confirming' ? 'Checking' : name || 'Not recognised';
     ctx.strokeStyle = BOX_COLORS[status];
-    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 16);
+    ctx.stroke();
     ctx.fillStyle = BOX_COLORS[status];
-    ctx.fillRect(x - 1.5, y + h, ctx.measureText(label).width + 16, 28);
+    ctx.beginPath();
+    ctx.roundRect(x, y + h + 8, ctx.measureText(label).width + 24, 30, 15);
+    ctx.fill();
     ctx.fillStyle = '#110e19';
-    ctx.fillText(label, x + 6, y + h + 20);
+    ctx.fillText(label, x + 12, y + h + 29);
   });
 }
 
