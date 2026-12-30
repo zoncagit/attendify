@@ -6,7 +6,7 @@ const sessionId = Number(new URLSearchParams(window.location.search).get('id'));
 const path = `/sessions/${sessionId}`;
 const STATES = { present: 'Present', absent: 'Absent', excused: 'Excused' };
 const HOW = { face: ', by face', qr: ', by QR code', manual: ', marked by you' };
-const BOX_COLORS = { marked: '#3ecf8e', already_marked: '#3ecf8e', confirming: '#ffc247', unknown: '#ffffff' };
+const BOX_COLORS = { marked: '#bba6f7', already_marked: '#bba6f7', confirming: '#ecc684', unknown: '#ffffff' };
 
 let session = null;
 let running = true;
@@ -66,7 +66,7 @@ function drawFaces({ faces, width, height }) {
     ctx.strokeRect(x, y, w, h);
     ctx.fillStyle = BOX_COLORS[status];
     ctx.fillRect(x - 1.5, y + h, ctx.measureText(label).width + 16, 28);
-    ctx.fillStyle = '#18211d';
+    ctx.fillStyle = '#110e19';
     ctx.fillText(label, x + 6, y + h + 20);
   });
 }
