@@ -12,16 +12,19 @@ OpenCV, and plain HTML, CSS and JavaScript.
 
 ## Put it online
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/zoncagit/attendify)
+1. Create a free PostgreSQL database at [Neon](https://neon.com) and copy its
+   connection string (`postgresql://...`). Keep it secret, it contains the password.
+2. Deploy the app, and paste the connection string when Render asks for
+   `DATABASE_URL`:
 
-Render creates the app and its database from [render.yaml](render.yaml), and
-gives you a public HTTPS address. There is nothing to fill in. On the free plans:
+   [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/zoncagit/attendify)
+
+Render sets up the rest from [render.yaml](render.yaml) and gives you a public
+HTTPS address. On the free plans:
 
 - The app sleeps after 15 minutes without visitors. The next visit takes about a
   minute.
-- **The database is deleted 30 days after it was created** (Render keeps it for
-  another 14 days), unless you upgrade it. Upgrade it in Render before you rely
-  on it.
+- The database holds 1 GB and doesn't expire.
 - Emails are not set up, so people sign up without proving that an address is
   theirs. If someone forgets their password, their reset link is in the app's
   log. To send emails, set `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`,
