@@ -1,0 +1,22 @@
+# A small image for hosting: it needs about a quarter of the memory of the one
+# in Dockerfile, because the face model is converted and TensorFlow left out.
+FROM python:3.12-slim AS model
+WORKDIR /app
+COPY requirements*.txt ./
+RUN pip install --no-cache-dir -r requirements.txt ai-edge-litert==2.5.0
+COPY app app
+COPY ai ai
+RUN python ai/scripts/convert_model.py
+
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements-app.txt .
+RUN pip install --no-cache-dir -r requirements-app.txt ai-edge-litert==2.5.0
+COPY . .
+COPY --from=model /app/ai/converted ai/converted
+RUN useradd --system app
+USER app
+ENV PYTHONUNBUFFERED=1
+EXPOSE 8000
+# One worker: rate limits and Socket.IO sessions are kept in memory.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

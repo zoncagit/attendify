@@ -1,0 +1,27 @@
+# Everything Render needs to host Attendify: the app and its database.
+# https://render.com/docs/blueprint-spec
+databases:
+  - name: attendify-db
+    plan: free # Render deletes free databases after 30 days unless you upgrade them
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: attendify
+    runtime: docker
+    plan: free # sleeps after 15 minutes without visitors
+    dockerfilePath: ./backend/Dockerfile.hosting
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: attendify-db
+          property: connectionString
+      # Set this to true once SMTP_SERVER, SMTP_USER, SMTP_PASSWORD and EMAIL_FROM are set.
+      - key: EMAIL_VERIFICATION
+        value: "false"

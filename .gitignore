@@ -178,3 +178,4 @@ cython_debug/
 .env
 *.db
 credentials.json
+backend/ai/converted/

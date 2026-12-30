@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.config import Settings, get_settings
 from app.models import Attendance, FaceEmbedding
 from app.realtime import server
+from app.services import face
 from app.services.face import FaceError, FaceService, ModelUnavailable, get_face_service
 
 
@@ -150,3 +151,18 @@ def test_enrolment_validates_input(classroom):
     for images in (None, [], ["x"] * (get_settings().face_max_photos + 1), [1]):
         with pytest.raises(FaceError):
             server.enrol_face(state(classroom.ada), images)
+
+
+def test_converted_model_gives_the_same_embeddings(tmp_path, monkeypatch):
+    from ai.scripts.convert_model import convert
+
+    monkeypatch.setattr(face, "CONVERTED_MODELS", tmp_path)
+    settings = get_settings()
+    boxes = [(0, 0, 160, 160), (20, 20, 100, 100)]
+    image = np.random.default_rng(3).integers(0, 255, (160, 160, 3), dtype=np.uint8)
+    keras = face.FaceService(settings).embed(image, boxes)
+    convert(settings.face_model_path)
+    service = face.FaceService(settings)
+    lite = service.embed(image, boxes)
+    assert isinstance(service._model, face.LiteModel)
+    assert np.abs(keras - lite).max() < 1e-4

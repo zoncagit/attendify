@@ -3,7 +3,7 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import Settings, get_settings
 
 SIGNUP = {"name": "Ada", "prenom": "Lovelace", "email": "Ada@Example.com", "password": "correct horse"}
 AUTH = "/api/v1/auth"
@@ -93,3 +93,24 @@ def test_secret_key_rules():
     for environment, key in (("development", "short"), ("production", "")):
         with pytest.raises(ValidationError):
             Settings(_env_file=None, environment=environment, secret_key=key, smtp_server="mail")
+
+
+def test_signup_without_email_verification(client, outbox, monkeypatch):
+    monkeypatch.setattr(get_settings(), "email_verification", False)
+    person = {"name": "Ada", "prenom": "L", "email": "ada@example.com", "password": "Passw0rd!x"}
+    reply = client.post("/api/v1/auth/signup", json=person)
+    assert reply.status_code == 200 and outbox == []
+    headers = {"Authorization": f"Bearer {reply.json()['access_token']}"}
+    assert client.get("/api/v1/users/me", headers=headers).json()["email"] == "ada@example.com"
+    assert client.post("/api/v1/auth/signup", json=person).status_code == 400
+
+
+def test_settings_on_a_host(monkeypatch):
+    monkeypatch.delenv("PUBLIC_URL")
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://attendify.example")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db/attendify")
+    s = Settings(_env_file=None, environment="production", secret_key="x" * 44, email_verification=False)
+    assert s.public_url == "https://attendify.example"
+    assert s.database_url == "postgresql+psycopg://u:p@db/attendify"
+    monkeypatch.setenv("PUBLIC_URL", "https://own.example")
+    assert Settings(_env_file=None).public_url == "https://own.example"

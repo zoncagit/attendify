@@ -1,5 +1,8 @@
 """Face detection (OpenCV) and embeddings (Keras).
 
+A model converted by ai/scripts/convert_model.py runs without TensorFlow, with
+the same results and a fraction of the memory.
+
 To change the model, replace the file or set FACE_MODEL_PATH. The input size is
 read from the model; FACE_COLOR_ORDER and FACE_PIXEL_RANGE must match how it was
 trained. It has to output one embedding vector per face.
@@ -18,10 +21,11 @@ from threading import Lock
 import cv2
 import numpy as np
 
-from app.config import Settings, get_settings
+from app.config import BACKEND_DIR, Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
+CONVERTED_MODELS = BACKEND_DIR / "ai/converted"
 MAX_IMAGE_BYTES = 3_000_000
 MAX_IMAGE_SIDE = 4096
 MIN_FACE = 60  # pixels
@@ -68,6 +72,34 @@ def load_keras_model(path: Path):
         return load(copy)
 
 
+def converted_path(model_path: Path) -> Path:
+    """Where the converted copy of a model is. Named after its contents, so it can't be outdated."""
+    with model_path.open("rb") as f:
+        return CONVERTED_MODELS / f"{hashlib.file_digest(f, 'sha256').hexdigest()[:32]}.tflite"
+
+
+class LiteModel:
+    """A converted model, used like the Keras one."""
+
+    def __init__(self, path: Path):
+        from ai_edge_litert.interpreter import Interpreter
+
+        self._interpreter = Interpreter(str(path), num_threads=1)
+        self._interpreter.allocate_tensors()
+        self._input = self._interpreter.get_input_details()[0]
+        self._output = self._interpreter.get_output_details()[0]
+        self.input_shape = tuple(int(n) for n in self._input["shape"])
+        self.output_shape = tuple(int(n) for n in self._output["shape"])
+
+    def __call__(self, batch: np.ndarray, training: bool = False) -> np.ndarray:
+        out = []
+        for face in batch:
+            self._interpreter.set_tensor(self._input["index"], face[None])
+            self._interpreter.invoke()
+            out.append(self._interpreter.get_tensor(self._output["index"])[0].copy())
+        return np.stack(out)
+
+
 def decode_image(data: str | bytes) -> np.ndarray:
     """Decode raw image bytes or a base64 data URL into a BGR image."""
     if isinstance(data, str):
@@ -109,7 +141,9 @@ class FaceService:
                 return
             try:
                 self.model_id  # noqa: B018 - checks that the file exists
-                model = load_keras_model(self.settings.face_model_path)
+                path = self.settings.face_model_path
+                converted = converted_path(path)
+                model = LiteModel(converted) if converted.is_file() else load_keras_model(path)
                 shape = model.input_shape
                 if len(shape) != 4 or shape[3] != 3 or len(model.output_shape) != 2:
                     raise ValueError(f"unexpected shapes: {shape} -> {model.output_shape}")

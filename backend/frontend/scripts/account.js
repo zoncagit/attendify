@@ -19,7 +19,12 @@ when('signupForm', (form) => {
   let email;
   onSubmit(form, async (f) => {
     email = f.email.value.trim();
-    await post('signup', { name: f.name.value, prenom: f.prenom.value, email, password: f.password.value });
+    const reply = await post('signup', { name: f.name.value, prenom: f.prenom.value, email, password: f.password.value });
+    if (reply.access_token) { // no email code needed on this site
+      utils.setAuthToken(reply.access_token);
+      window.location.href = 'face-setup.html';
+      return;
+    }
     form.hidden = true;
     byId('signupIntro').textContent = `We sent a 6-digit code to ${email}.`;
     byId('verifyForm').hidden = false;
@@ -37,8 +42,9 @@ when('signupForm', (form) => {
 });
 
 when('forgotForm', (form) => onSubmit(form, async ({ email }) => {
-  await post('request-password-reset', { email: email.value.trim() });
+  const reply = await post('request-password-reset', { email: email.value.trim() });
   form.hidden = true;
+  byId('sent').textContent = reply.message;
   byId('sent').hidden = false;
 }));
 

@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -43,11 +44,24 @@ def _issue_code(pending: PreVerification, background: BackgroundTasks) -> None:
     )
 
 
-@router.post("/signup", response_model=Message)
+def _create_user(db: Session, name: str, prenom: str, email: str, password_hash: str) -> TokenOut:
+    user = User(name=name, prenom=prenom, email=email, password_hash=password_hash, last_login=_now())
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _bad_request("An account with this email already exists") from None
+    return TokenOut(access_token=create_access_token(user), user=UserOut.model_validate(user))
+
+
+@router.post("/signup", response_model=TokenOut | Message)
 def signup(data: SignupIn, background: BackgroundTasks, db: Session = Depends(get_db)):
     limit(f"code:{data.email}", 5, 600)
     if db.scalar(select(User.user_id).where(User.email == data.email)):
         raise _bad_request("An account with this email already exists")
+    if not get_settings().email_verification:
+        return _create_user(db, data.name, data.prenom, data.email, hash_password(data.password))
     db.execute(delete(PreVerification).where(PreVerification.expires_at < _now()))
     pending = PreVerification(
         email=data.email, name=data.name, prenom=data.prenom, password_hash=hash_password(data.password)
@@ -77,14 +91,8 @@ def verify(data: VerifyIn, db: Session = Depends(get_db)):
         pending.attempts += 1
         db.commit()
         raise _bad_request("Incorrect verification code")
-    user = User(
-        name=pending.name, prenom=pending.prenom, email=pending.email, password_hash=pending.password_hash,
-        last_login=_now(),
-    )
-    db.add(user)
     db.delete(pending)
-    db.commit()
-    return TokenOut(access_token=create_access_token(user), user=UserOut.model_validate(user))
+    return _create_user(db, pending.name, pending.prenom, pending.email, pending.password_hash)
 
 
 @router.post("/login", response_model=TokenOut)
@@ -130,7 +138,9 @@ def request_password_reset(data: EmailIn, background: BackgroundTasks, db: Sessi
     limit(f"reset:{data.email}", 5, 600)
     _send_reset_link(db, data.email, background)
     # Same answer either way: don't reveal who has an account.
-    return Message(message="If an account exists for this email, a reset link has been sent")
+    if not get_settings().smtp_server:
+        return Message(message="This site can't send emails yet. Ask whoever runs it for your reset link.")
+    return Message(message="If there is an account for this email, the link is on its way. Check your spam folder too.")
 
 
 @router.post("/reset-password", response_model=Message)

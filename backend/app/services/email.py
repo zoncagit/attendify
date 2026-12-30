@@ -12,7 +12,7 @@ def send_email(to: str, subject: str, body: str) -> None:
     """Send a plain-text email. Runs in a background task, so errors are logged."""
     s = get_settings()
     if not s.smtp_server:
-        # Development only: production refuses to start without SMTP.
+        # Whoever runs the app can pass on codes and links from its log.
         logger.warning("SMTP is not configured. Email to %s: %s\n%s", to, subject, body)
         return
 

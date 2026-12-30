@@ -10,6 +10,29 @@ excused, and everything exported to Excel.
 **Built with** FastAPI, Socket.IO, SQLAlchemy, PostgreSQL with pgvector, Keras,
 OpenCV, and plain HTML, CSS and JavaScript.
 
+## Put it online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/zoncagit/attendify)
+
+Render creates the app and its database from [render.yaml](render.yaml), and
+gives you a public HTTPS address. There is nothing to fill in. On the free plans:
+
+- The app sleeps after 15 minutes without visitors. The next visit takes about a
+  minute.
+- **The database is deleted 30 days after it was created** (Render keeps it for
+  another 14 days), unless you upgrade it. Upgrade it in Render before you rely
+  on it.
+- Emails are not set up, so people sign up without proving that an address is
+  theirs. If someone forgets their password, their reset link is in the app's
+  log. To send emails, set `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`,
+  `SMTP_PASSWORD` and `EMAIL_FROM`, and set `EMAIL_VERIFICATION` to `true`. Free
+  Render services can't use SMTP ports 25, 465 and 587.
+
+`backend/Dockerfile.hosting` converts the face model so that it runs without
+TensorFlow, with the same results in much less memory. A new model in
+`backend/ai/model/` is converted the next time the app is deployed; set
+`FACE_MODEL_PATH` in Render if its file name changes.
+
 ## Run it with Docker
 
 ```sh
@@ -93,7 +116,7 @@ detections, normalised **once**.
 
 ## Going live
 
-- Set `ENVIRONMENT=production`, `PUBLIC_URL` and the SMTP settings.
+- Set `ENVIRONMENT=production`, `SECRET_KEY`, `PUBLIC_URL` and the SMTP settings.
 - Use HTTPS. Browsers only allow the camera on HTTPS or localhost.
 - Change the database password in `docker-compose.yml`.
 - Run a single worker: rate limits and Socket.IO connections live in memory.

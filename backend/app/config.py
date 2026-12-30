@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
 
     environment: Literal["development", "production"] = "development"
-    # Address people use to reach the app. Used in emails and QR codes.
-    public_url: str = "http://localhost:8000"
+    # Address people use to reach the app. Used in emails and QR codes. Render
+    # tells the app its address, so there it doesn't have to be set.
+    public_url: str = Field(
+        "http://localhost:8000", validation_alias=AliasChoices("public_url", "render_external_url")
+    )
     # Extra origins allowed to call the API, as a JSON list. Not needed when
     # the frontend is served by this app (the default).
     cors_origins: list[str] = []
@@ -37,6 +40,9 @@ class Settings(BaseSettings):
     reset_token_minutes: int = 15
     qr_token_seconds: int = 60
 
+    # Whether people prove that an email address is theirs when they sign up.
+    # Without it anyone can use any address, but no email has to be set up.
+    email_verification: bool = True
     smtp_server: str = ""
     smtp_port: int = 587
     smtp_user: str = ""
@@ -64,9 +70,11 @@ class Settings(BaseSettings):
             path = getattr(self, name)
             if not path.is_absolute():
                 setattr(self, name, BACKEND_DIR / path)
+        # Hosts give the address of a database without naming the driver.
+        self.database_url = re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", self.database_url)
         key = self.secret_key.get_secret_value()
-        if self.environment == "production" and not self.smtp_server:
-            raise ValueError("SMTP_SERVER must be set in production")
+        if self.environment == "production" and self.email_verification and not self.smtp_server:
+            raise ValueError("Set SMTP_SERVER in production, or EMAIL_VERIFICATION=false")
         if not key and self.environment == "development":
             logger.warning("SECRET_KEY is not set: using a temporary one. Everyone is logged out on restart.")
             self.secret_key = SecretStr(secrets.token_urlsafe(48))
