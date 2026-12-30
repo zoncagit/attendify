@@ -8,7 +8,9 @@ services:
     plan: free # sleeps after 15 minutes without visitors
     dockerfilePath: ./backend/Dockerfile.hosting
     dockerContext: ./backend
-    healthCheckPath: /health
+    # Render asks for this all the time. /health would keep the database awake and
+    # use up the free hours of Neon.
+    healthCheckPath: /login.html
     envVars:
       - key: ENVIRONMENT
         value: production
