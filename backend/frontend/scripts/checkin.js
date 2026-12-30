@@ -1,9 +1,9 @@
-import utils from './utils.js';
+import utils, { byId } from './utils.js';
 
 // Opened by scanning a teacher's QR code. The token is after the #.
 if (utils.requireLogin()) {
-  const title = document.getElementById('title');
-  const text = document.getElementById('text');
+  const title = byId('title');
+  const text = byId('text');
   try {
     const result = await utils.api('/sessions/check-in', {
       method: 'POST',

@@ -1,53 +1,53 @@
-import utils from './utils.js';
-import { captureFrame, connect, startCamera, stopCamera } from './camera.js';
+import utils, { byId } from './utils.js';
+import { setupHeader } from './layout.js';
+import { captureFrame, connect, modelReady, startCamera, stopCamera } from './camera.js';
 
-const STEPS = ['Look straight at the camera', 'Turn your head slightly left', 'Turn your head slightly right'];
-const byId = (id) => document.getElementById(id);
+const STEPS = ['Look straight at the camera.', 'Turn your head slightly left.', 'Turn your head slightly right.'];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function show(message, type = 'success') {
-  byId('status').textContent = message;
-  byId('status').className = type;
-}
-
-async function capture(video) {
-  const images = [];
-  for (const [i, step] of STEPS.entries()) {
-    show(`${i + 1}/${STEPS.length}: ${step}`);
-    await wait(2000);
-    images.push(captureFrame(video));
-  }
-  return images;
-}
-
 if (utils.requireLogin()) {
+  setupHeader();
   const video = byId('video');
-  const socket = connect();
+  const button = byId('capture');
+  const socket = connect(byId('connection'));
+  const say = (text, failed = false) => {
+    byId('status').textContent = text;
+    byId('status').className = failed ? 'error' : 'notice';
+  };
 
-  byId('startButton').addEventListener('click', async () => {
-    byId('startButton').disabled = true;
-    try {
+  const run = async () => {
+    if (!video.srcObject) {
       await startCamera(video);
-      byId('captureButton').disabled = false;
-      show('Place your face in the middle of the picture, then press "Capture Face".');
-    } catch (error) {
-      byId('startButton').disabled = false;
-      show(error.message, 'error');
+      byId('cameraMessage').hidden = true;
+      button.textContent = 'Take 3 photos';
+      say('Put your face in the middle of the picture, in good light.');
+      return;
     }
-  });
+    const images = [];
+    for (const [i, step] of STEPS.entries()) {
+      say(`Photo ${i + 1} of ${STEPS.length}. ${step}`);
+      await wait(2000);
+      images.push(await captureFrame(video));
+    }
+    await modelReady(() => say('Loading the recognition model. This takes a few seconds.'));
+    say('Saving.');
+    await socket.request('setup_face', { images });
+    stopCamera(video);
+    socket.close();
+    byId('camera').hidden = true;
+    button.hidden = true;
+    byId('skip').textContent = 'Go to your classes';
+    say('Your face is set up. You can now check in by looking at the camera.');
+  };
 
-  byId('captureButton').addEventListener('click', async () => {
-    byId('captureButton').disabled = true;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
     try {
-      const images = await capture(video);
-      show('Saving...');
-      await socket.request('setup_face', { images });
-      stopCamera(video);
-      show('Your face is set up. Taking you to the dashboard...');
-      setTimeout(() => { window.location.href = 'dashboard.html'; }, 1500);
+      await run();
     } catch (error) {
-      show(error.message, 'error');
-      byId('captureButton').disabled = false;
+      say(error.message, true);
+    } finally {
+      button.disabled = false;
     }
   });
 }

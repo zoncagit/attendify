@@ -2,31 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Attendify - Face Setup</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up your face - Attendify</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="styles/face-setup.css">
-  <link rel="stylesheet" href="styles/app.css">
+  <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
-  <div class="background-animation"></div>
-  <div class="container">
-    <h1>Face Setup</h1>
-    <p class="setup-description">
-      Set up face recognition for quick attendance. We take three photos, turn them into
-      numbers that describe your face, and store only those numbers. The photos are not kept,
-      and you can delete your face data at any time in Settings.
-    </p>
-    <div class="video-container"><video id="video" playsinline muted></video></div>
-    <div class="button-container">
-      <button id="startButton" class="btn btn-primary"><i class="fas fa-camera"></i> Start Camera</button>
-      <button id="captureButton" class="btn btn-primary" disabled><i class="fas fa-camera-retro"></i> Capture Face</button>
-    </div>
-    <div id="status" role="status"></div>
-    <a href="dashboard.html" class="skip-link"><i class="fas fa-arrow-right"></i> Skip for now</a>
-  </div>
+  <header class="site-header" id="header"></header>
+  <main class="narrow stack">
+    <h1>Set up your face</h1>
+    <p>Three photos let you check in by looking at the camera. The photos are turned into numbers and not kept. You can delete those numbers in Settings at any time.</p>
+    <div class="camera" id="camera"><video id="video" playsinline muted></video><p id="cameraMessage">The camera is off.</p></div>
+    <p id="status" role="status"></p>
+    <div class="row"><button class="button primary" id="capture">Turn on the camera</button><a class="button" id="skip" href="dashboard.html">Do this later</a></div>
+    <p id="connection" class="connection small"></p>
+  </main>
   <script src="vendor/socket.io.min.js"></script>
   <script type="module" src="scripts/face-setup.js"></script>
 </body>

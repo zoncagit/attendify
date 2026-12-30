@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.database import Base, SessionLocal, engine
-from app.main import api
+from app.main import app
 from app.models import User
 from app.routers import auth
 from app.security import create_access_token
@@ -44,7 +44,7 @@ def clean():
 
 @pytest.fixture
 def client():
-    with TestClient(api) as c:
+    with TestClient(app) as c:
         yield c
 
 

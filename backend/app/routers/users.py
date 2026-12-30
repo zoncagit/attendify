@@ -6,16 +6,9 @@ from app.database import get_db
 from app.models import FaceEmbedding, User
 from app.schemas import MeOut, ProfileUpdate, UserOut
 from app.security import get_current_user
-from app.services.face import ModelUnavailable, get_face_service
+from app.services.face import current_model_id
 
 router = APIRouter(prefix="/users", tags=["Users"])
-
-
-def current_model_id() -> str | None:
-    try:
-        return get_face_service().model_id
-    except ModelUnavailable:
-        return None
 
 
 def _me(db: Session, user: User) -> MeOut:

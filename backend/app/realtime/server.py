@@ -23,8 +23,7 @@ logger = logging.getLogger(__name__)
 
 sio = socketio.AsyncServer(
     async_mode="asgi",
-    # None allows only the origin the app is served from.
-    cors_allowed_origins=get_settings().cors_origins or None,
+    cors_allowed_origins=get_settings().allows_socket,
     max_http_buffer_size=20_000_000,
 )
 
@@ -71,11 +70,11 @@ async def connect(sid, environ, auth=None):
     await sio.save_session(sid, state)
 
 
-def enrol_face(state: dict, images: list[str]) -> dict:
+def enrol_face(state: dict, images: list[bytes | str]) -> dict:
     """Replace the user's stored face with embeddings of these photos."""
     faces = get_face_service()
     limit = get_settings().face_max_photos
-    if not isinstance(images, list) or not 1 <= len(images) <= limit or not all(isinstance(i, str) for i in images):
+    if not isinstance(images, list) or not 1 <= len(images) <= limit or not all(isinstance(i, (bytes, str)) for i in images):
         raise FaceError(f"Send between 1 and {limit} photos.")
     embeddings = [faces.embed_single(image) for image in images]
     with SessionLocal() as db:
@@ -88,7 +87,7 @@ def enrol_face(state: dict, images: list[str]) -> dict:
     return {"message": "Face saved", "photos": len(embeddings)}
 
 
-def scan_frame(state: dict, session_id: int, image: str) -> dict:
+def scan_frame(state: dict, session_id: int, image: bytes | str) -> dict:
     """Find enrolled students in a camera frame and mark them present.
 
     `state["streaks"]` counts consecutive frames each student was seen in, so
@@ -96,7 +95,7 @@ def scan_frame(state: dict, session_id: int, image: str) -> dict:
     """
     s = get_settings()
     faces = get_face_service()
-    if not isinstance(session_id, int) or not isinstance(image, str):
+    if not isinstance(session_id, int) or not isinstance(image, (bytes, str)):
         raise FaceError("Invalid request.")
     with SessionLocal() as db:
         session = rules.owned_session(db, session_id, _user(db, state))
@@ -109,33 +108,34 @@ def scan_frame(state: dict, session_id: int, image: str) -> dict:
         boxes = faces.detect(frame)
         embeddings = faces.embed(frame, boxes) if boxes else np.empty((0, 0))
         found: dict[int, tuple[User, float, tuple]] = {}
-        unknown = []
+        unknown: list[tuple[tuple, float | None]] = []
         for box, embedding in zip(boxes, embeddings):
-            match = rules.match_face(db, session, embedding, faces.model_id, s.face_threshold, s.face_margin)
-            if match is None:
-                unknown.append(box)
+            student, distance = rules.match_face(
+                db, session, embedding, faces.model_id, s.face_threshold, s.face_margin
+            )
+            if student is None:
+                unknown.append((box, distance))
                 continue
-            student, distance = match
             # One person can't be in a frame twice: keep the closer match.
             if student.user_id in found and found[student.user_id][1] <= distance:
-                unknown.append(box)
+                unknown.append((box, distance))
                 continue
             if student.user_id in found:
-                unknown.append(found[student.user_id][2])
+                unknown.append((found[student.user_id][2], found[student.user_id][1]))
             found[student.user_id] = (student, distance, box)
 
         previous = state["streaks"]
         state["streaks"] = Counter({(session_id, uid): previous[(session_id, uid)] + 1 for uid in found})
 
-        results = [{"box": box, "status": "unknown", "name": None} for box in unknown]
+        results = [{"box": box, "status": "unknown", "name": None, "distance": d} for box, d in unknown]
         for uid, (student, distance, box) in found.items():
             if state["streaks"][(session_id, uid)] < s.face_confirm_frames:
                 result = "confirming"
             else:
                 created = rules.mark_present(db, session, uid, CheckInMethod.face, distance)
                 result = "marked" if created else "already_marked"
-            results.append({"box": box, "status": result, "name": student.full_name})
-    return {"faces": results, "width": frame.shape[1], "height": frame.shape[0]}
+            results.append({"box": box, "status": result, "name": student.full_name, "distance": distance})
+    return {"faces": results, "threshold": s.face_threshold, "width": frame.shape[1], "height": frame.shape[0]}
 
 
 async def _exclusive(sid, func, *args) -> dict:

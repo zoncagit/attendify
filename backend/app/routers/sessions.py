@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import Attendance, AttendanceSession, AttendanceStatus, CheckInMethod, Class, ClassUser, User
+from app.models import Attendance, AttendanceSession, AttendanceStatus, CheckInMethod, Class, ClassUser, Group, User
 from app.schemas import CheckInIn, CheckInOut, QrOut, RosterEntry, SessionDetail, SessionOut, StatusIn
 from app.security import create_qr_token, get_current_user, read_qr_token
 from app.services import attendance as rules
@@ -32,6 +32,8 @@ def check_in(data: CheckInIn, user: User = Depends(get_current_user), db: Sessio
 @router.get("/{session_id}", response_model=SessionDetail)
 def get_session(session_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     session = rules.owned_session(db, session_id, user)
+    faces = rules.with_face(db, session.class_id)
+    group = db.get(Group, session.group_id) if session.group_id else None
     rows = db.execute(
         select(User.user_id, User.name, User.prenom, Attendance.status, Attendance.method, Attendance.marked_at)
         .join(ClassUser, ClassUser.user_id == User.user_id)
@@ -41,12 +43,19 @@ def get_session(session_id: int, user: User = Depends(get_current_user), db: Ses
     ).all()
     roster = [
         RosterEntry(
-            user_id=r.user_id, name=f"{r.name} {r.prenom}", status=r.status, method=r.method, marked_at=r.marked_at
+            user_id=r.user_id,
+            name=f"{r.name} {r.prenom}",
+            status=r.status,
+            method=r.method,
+            marked_at=r.marked_at,
+            has_face=r.user_id in faces,
         )
         for r in rows
     ]
     return SessionDetail(
         **SessionOut.model_validate(session).model_dump(),
+        class_name=db.get(Class, session.class_id).class_name,
+        group_name=group.group_name if group else None,
         present_count=sum(e.status is AttendanceStatus.present for e in roster),
         roster=roster,
     )

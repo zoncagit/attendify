@@ -8,6 +8,7 @@ import base64
 import binascii
 import hashlib
 import logging
+import shutil
 import tempfile
 import zipfile
 from functools import cached_property, lru_cache
@@ -61,9 +62,10 @@ def load_keras_model(path: Path):
     if path.suffix == suffix:
         return load(path)
     with tempfile.TemporaryDirectory() as tmp:
-        link = Path(tmp) / f"model{suffix}"
-        link.symlink_to(path.resolve())
-        return load(link)
+        # A copy, because Windows doesn't let normal users create symlinks.
+        copy = Path(tmp) / f"model{suffix}"
+        shutil.copyfile(path, copy)
+        return load(copy)
 
 
 def decode_image(data: str | bytes) -> np.ndarray:
@@ -87,6 +89,7 @@ class FaceService:
         self._lock = Lock()
         self._model = None
         self._cascade = None
+        self.status = "loading"  # then "ready" or "unavailable"
 
     @cached_property
     def model_id(self) -> str:
@@ -104,17 +107,22 @@ class FaceService:
         with self._lock:
             if self._model is not None:
                 return
-            self.model_id  # noqa: B018 - checks that the file exists
             try:
+                self.model_id  # noqa: B018 - checks that the file exists
                 model = load_keras_model(self.settings.face_model_path)
                 shape = model.input_shape
                 if len(shape) != 4 or shape[3] != 3 or len(model.output_shape) != 2:
                     raise ValueError(f"unexpected shapes: {shape} -> {model.output_shape}")
+            except ModelUnavailable:
+                self.status = "unavailable"
+                raise
             except Exception:
+                self.status = "unavailable"
                 logger.exception("Could not load face model %s", self.settings.face_model_path)
                 raise ModelUnavailable("Face recognition is not available: the model could not be loaded.") from None
             self._size = (shape[2] or 160, shape[1] or 160)
             self._model = model
+            self.status = "ready"
             logger.info("Loaded face model %s, input %s, output %s", self.model_id, shape, model.output_shape)
 
     def detect(self, image: np.ndarray) -> list[tuple[int, int, int, int]]:
@@ -157,3 +165,10 @@ class FaceService:
 @lru_cache
 def get_face_service() -> FaceService:
     return FaceService(get_settings())
+
+
+def current_model_id() -> str | None:
+    try:
+        return get_face_service().model_id
+    except ModelUnavailable:
+        return None

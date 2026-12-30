@@ -107,20 +107,14 @@ class MoveStudentIn(BaseModel):
     group_id: int | None
 
 
-class AbsenceOut(BaseModel):
-    session_id: int
-    date: datetime
-    status: AttendanceStatus
-
-
 class StudentOut(UserOut):
     group_id: int | None
     group_name: str | None
     has_face: bool
     present: int
     total: int
-    last_status: AttendanceStatus | None
-    absences: list[AbsenceOut]
+    # Session id to status, for the sessions the student was expected in.
+    marks: dict[int, AttendanceStatus]
 
 
 # --- Sessions ---
@@ -146,9 +140,12 @@ class RosterEntry(BaseModel):
     status: AttendanceStatus | None
     method: CheckInMethod | None
     marked_at: datetime | None
+    has_face: bool
 
 
 class SessionDetail(SessionOut):
+    class_name: str
+    group_name: str | None
     present_count: int
     roster: list[RosterEntry]
 

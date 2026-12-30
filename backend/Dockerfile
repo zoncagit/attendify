@@ -10,4 +10,4 @@ USER app
 ENV PYTHONUNBUFFERED=1 TF_CPP_MIN_LOG_LEVEL=3
 EXPOSE 8000
 # One worker: rate limits and Socket.IO sessions are kept in memory.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

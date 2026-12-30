@@ -47,10 +47,9 @@ def test_manual_marks_and_statistics(classroom):
     classroom.teacher("PUT", f"{path}/{classroom.bob.id}", 204, json={"status": "excused"})
 
     students = {s["name"]: s for s in classroom.teacher("GET", f"/classes/{classroom.id}/students")}
-    assert [(s["present"], s["total"], s["last_status"]) for s in students.values()] == [
-        (1, 1, "present"), (0, 1, "excused"), (0, 1, "absent"),
+    assert [(s["present"], s["total"], s["marks"]) for s in students.values()] == [
+        (1, 1, {str(sid): "present"}), (0, 1, {str(sid): "excused"}), (0, 1, {str(sid): "absent"}),
     ]
-    assert students["Bob"]["absences"][0]["status"] == "excused"
     [ada] = classroom.ada("GET", "/classes/enrolled")
     assert (ada["attendance_count"], ada["total_sessions"]) == (1, 1)
 

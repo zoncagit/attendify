@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Class - Attendify</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <header class="site-header" id="header"></header>
+  <main>
+    <p class="back"><a href="dashboard.html">Your classes</a></p>
+    <div class="page-head">
+      <h1 id="className">Loading</h1>
+      <div class="row">
+        <button class="button" id="export">Export to Excel</button>
+        <button class="button primary" id="startSession" hidden>Take attendance</button>
+        <a class="button primary" id="openSession" hidden>Go to the open session</a>
+      </div>
+    </div>
+    <section>
+      <div class="page-head">
+        <div class="tabs" id="filters"></div>
+        <input type="search" id="search" class="search" placeholder="Find a student" aria-label="Find a student">
+      </div>
+      <div id="register"></div>
+    </section>
+    <section class="section">
+      <header><h2>Groups</h2></header>
+      <div class="stack">
+        <div id="groups"></div>
+        <form id="addGroup" class="stack">
+          <div class="row"><input id="groupName" name="groupName" class="search" placeholder="Name of a new group" aria-label="Name of a new group" maxlength="100" autocomplete="off" required><button class="button">Add group</button></div>
+          <p class="error" data-error role="alert" hidden></p>
+        </form>
+      </div>
+    </section>
+  </main>
+  <div id="markMenu" class="menu" popover>
+    <button data-status="present">Present</button>
+    <button data-status="absent">Absent</button>
+    <button data-status="excused">Excused</button>
+  </div>
+  <dialog id="startDialog">
+    <form class="stack">
+      <h2>Take attendance</h2>
+      <div class="choice" role="radiogroup" aria-label="How students check in">
+        <label><input type="radio" name="method" value="face" checked><strong>By face</strong><span>Students look at the camera of this device.</span></label>
+        <label><input type="radio" name="method" value="qr"><strong>By QR code</strong><span>Students scan a code with their phone.</span></label>
+        <label><input type="radio" name="method" value="manual"><strong>By hand</strong><span>You mark students yourself.</span></label>
+      </div>
+      <div class="field"><label for="sessionGroup">Who is it for?</label><select id="sessionGroup" name="sessionGroup"></select></div>
+      <div class="field">
+        <label for="topic">Topic (optional)</label>
+        <input type="text" id="topic" name="topic" maxlength="255" autocomplete="off">
+      </div>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close>Cancel</button>
+        <button class="button primary">Start</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="studentDialog">
+    <form class="stack">
+      <h2 id="studentName"></h2>
+      <dl class="facts">
+        <dt>Email</dt><dd id="studentEmail"></dd>
+        <dt>ID</dt><dd id="studentId"></dd>
+        <dt>Face</dt><dd id="studentFace"></dd>
+      </dl>
+      <div class="field"><label for="studentGroup">Group</label><select id="studentGroup" name="studentGroup"></select></div>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="link danger" id="removeStudent">Remove from class</button>
+        <button type="button" class="button" data-close>Cancel</button>
+        <button class="button primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="scripts/class.js"></script>
+</body>
+</html>

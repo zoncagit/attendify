@@ -2,21 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Attendify - Check-in</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check in - Attendify</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="styles/face-setup.css">
-  <link rel="stylesheet" href="styles/app.css">
+  <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
-  <div class="background-animation"></div>
-  <div class="container">
-    <h1 id="title">Checking you in...</h1>
-    <p id="text" class="setup-description"></p>
-    <a href="dashboard.html" class="skip-link">Go to the dashboard</a>
-  </div>
+  <header class="site-header"><div><a class="brand" href="dashboard.html">Attendify</a></div></header>
+  <main class="narrow stack">
+    <h1 id="title">Checking you in</h1>
+    <p id="text"></p>
+    <p><a href="dashboard.html">Your classes</a></p>
+  </main>
   <script type="module" src="scripts/checkin.js"></script>
 </body>
 </html>

@@ -13,13 +13,10 @@ from app.models import (
     AttendanceStatus,
     Class,
     ClassUser,
-    FaceEmbedding,
     Group,
     User,
 )
-from app.routers.users import current_model_id
 from app.schemas import (
-    AbsenceOut,
     ClassIn,
     ClassOut,
     EnrolledClassOut,
@@ -33,7 +30,7 @@ from app.schemas import (
     UserOut,
 )
 from app.security import get_current_user
-from app.services.attendance import not_found, owned_class
+from app.services.attendance import not_found, owned_class, with_face
 from app.services.report import attendance_workbook
 
 router = APIRouter(prefix="/classes", tags=["Classes"])
@@ -200,21 +197,14 @@ def delete_group(
 @router.get("/{class_id}/students", response_model=list[StudentOut])
 def list_students(class_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     owned_class(db, class_id, user)
-    history: dict[int, list] = defaultdict(list)
-    for row in db.execute(
-        select(Attendance.user_id, Attendance.status, AttendanceSession.session_id, AttendanceSession.started_at)
+    marks: dict[int, dict[int, AttendanceStatus]] = defaultdict(dict)
+    for user_id, session_id, value in db.execute(
+        select(Attendance.user_id, Attendance.session_id, Attendance.status)
         .join(AttendanceSession, AttendanceSession.session_id == Attendance.session_id)
         .where(AttendanceSession.class_id == class_id)
-        .order_by(AttendanceSession.started_at)
     ):
-        history[row.user_id].append(row)
-    enrolled = set(
-        db.scalars(
-            select(FaceEmbedding.user_id)
-            .join(ClassUser, ClassUser.user_id == FaceEmbedding.user_id)
-            .where(ClassUser.class_id == class_id, FaceEmbedding.model_id == current_model_id())
-        )
-    )
+        marks[user_id][session_id] = value
+    enrolled = with_face(db, class_id)
     rows = db.execute(
         select(User, Group.group_id, Group.group_name)
         .join(ClassUser, ClassUser.user_id == User.user_id)
@@ -224,21 +214,16 @@ def list_students(class_id: int, user: User = Depends(get_current_user), db: Ses
     )
     result = []
     for student, group_id, group_name in rows:
-        marks = history[student.user_id]
+        mine = marks[student.user_id]
         result.append(
             StudentOut(
                 **UserOut.model_validate(student).model_dump(),
                 group_id=group_id,
                 group_name=group_name,
                 has_face=student.user_id in enrolled,
-                present=sum(m.status is AttendanceStatus.present for m in marks),
-                total=len(marks),
-                last_status=marks[-1].status if marks else None,
-                absences=[
-                    AbsenceOut(session_id=m.session_id, date=m.started_at, status=m.status)
-                    for m in marks
-                    if m.status is not AttendanceStatus.present
-                ],
+                present=sum(m is AttendanceStatus.present for m in mine.values()),
+                total=len(mine),
+                marks=mine,
             )
         )
     return result

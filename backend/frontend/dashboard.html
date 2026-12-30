@@ -2,118 +2,53 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Attendify - Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your classes - Attendify</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="styles/dashboard-page.css">
-  <link rel="stylesheet" href="styles/app.css">
+  <link rel="stylesheet" href="styles/main.css">
 </head>
 <body>
-  <div class="background-animation"></div>
-  <div class="dashboard-container">
-    <header class="dashboard-header" id="header"></header>
-    <main class="dashboard-content">
-      <div class="class-tabs">
-        <div class="tab-buttons">
-          <button class="tab-button active" data-tab="enrolled">Enrolled Classes</button>
-          <button class="tab-button" data-tab="tutored">Tutored Classes</button>
-        </div>
-        <div class="tab-content">
-        <div id="enrolledClassesTab" class="tab-pane active">
-          <div class="tab-header">
-            <h3 class="tab-title">Classes You're Taking</h3>
-            <button id="enrollBtn" class="btn btn-primary"><i class="fas fa-user-plus"></i> Enroll in Class</button>
-          </div>
-          <div id="enrolledClassesList" class="classes-list"></div>
-        </div>
-        <div id="tutoredClassesTab" class="tab-pane">
-          <div class="tab-header">
-            <h3 class="tab-title">Classes You're Teaching</h3>
-            <button id="createClassBtn" class="btn btn-primary"><i class="fas fa-plus"></i> Create Class</button>
-          </div>
-          <div id="tutoredClassesList" class="classes-list"></div>
-        </div>
-        </div>
+  <header class="site-header" id="header"></header>
+  <main>
+    <h1>Your classes</h1>
+    <section class="section">
+      <header><h2>Teaching</h2><button class="button" id="createClass">Create a class</button></header>
+      <div id="teaching" class="muted">Loading</div>
+    </section>
+    <section class="section">
+      <header><h2>Taking</h2><button class="button" id="joinClass">Join a class</button></header>
+      <div id="taking" class="muted">Loading</div>
+    </section>
+  </main>
+  <dialog id="createDialog">
+    <form class="stack">
+      <h2>Create a class</h2>
+      <div class="field">
+        <label for="className">Name</label>
+        <input type="text" id="className" name="className" maxlength="100" autocomplete="off" required>
       </div>
-    </main>
-  </div>
-
-  <div class="modal-overlay">
-    <div id="enrollModal" class="modal" role="dialog" aria-modal="true" aria-label="Enroll in Class">
-      <div class="modal-content">
-        <h2 class="modal-title">Enroll in Class</h2>
-        <form id="enrollForm">
-          <p class="modal-description">Enter the group code from your teacher.</p>
-          <div class="form-group">
-            <label for="groupCode">Group code</label>
-            <input type="text" id="groupCode" class="form-input" placeholder="e.g. K7QM2XWA" maxlength="10" autocomplete="off" required>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-            <button class="btn btn-primary">Enroll</button>
-          </div>
-        </form>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close>Cancel</button>
+        <button class="button primary">Create class</button>
       </div>
-    </div>
-    <div id="createClassModal" class="modal" role="dialog" aria-modal="true" aria-label="Create New Class">
-      <div class="modal-content">
-        <h2 class="modal-title">Create New Class</h2>
-        <form id="createClassForm">
-          <div class="form-group">
-            <label for="className">Class name</label>
-            <input type="text" id="className" class="form-input" placeholder="Enter class name" maxlength="100" autocomplete="off" required>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-            <button class="btn btn-primary">Create class</button>
-          </div>
-        </form>
+    </form>
+  </dialog>
+  <dialog id="joinDialog">
+    <form class="stack">
+      <h2>Join a class</h2>
+      <div class="field">
+        <label for="groupCode">Group code</label>
+        <input type="text" id="groupCode" name="groupCode" class="code" maxlength="10" autocomplete="off" required>
+        <span class="hint">Your teacher has it.</span>
       </div>
-    </div>
-    <div id="addGroupModal" class="modal" role="dialog" aria-modal="true" aria-label="Add New Group">
-      <div class="modal-content">
-        <h2 class="modal-title">Add New Group</h2>
-        <form id="addGroupForm">
-          <p class="modal-description">Class: <strong data-class-name></strong></p>
-          <div class="form-group">
-            <label for="groupName">Group name</label>
-            <input type="text" id="groupName" class="form-input" placeholder="Enter group name" maxlength="100" autocomplete="off" required>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-            <button class="btn btn-primary">Add group</button>
-          </div>
-        </form>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close>Cancel</button>
+        <button class="button primary">Join</button>
       </div>
-    </div>
-    <div id="quitClassModal" class="modal" role="dialog" aria-modal="true" aria-label="Leave Class">
-      <div class="modal-content">
-        <h2 class="modal-title">Leave Class</h2>
-        <form id="quitClassForm">
-          <p class="modal-description warning"><i class="fas fa-exclamation-triangle"></i> Leave <strong data-class-name></strong>?</p>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-            <button class="btn btn-danger">Leave class</button>
-          </div>
-        </form>
-      </div>
-    </div>
-    <div id="deleteClassModal" class="modal" role="dialog" aria-modal="true" aria-label="Delete Class">
-      <div class="modal-content">
-        <h2 class="modal-title">Delete Class</h2>
-        <form id="deleteClassForm">
-          <p class="modal-description warning"><i class="fas fa-exclamation-triangle"></i> Delete <strong data-class-name></strong> with its groups and all attendance records? This cannot be undone.</p>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
-            <button class="btn btn-danger">Delete class</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
+    </form>
+  </dialog>
   <script type="module" src="scripts/dashboard.js"></script>
 </body>
 </html>

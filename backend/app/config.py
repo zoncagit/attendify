@@ -1,12 +1,21 @@
 """Application settings, read from environment variables or backend/.env."""
+import logging
+import re
+import secrets
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+logger = logging.getLogger(__name__)
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+LOCAL_ORIGIN = re.compile(r"https?://(localhost|127\.0\.0\.1)(:\d+)?")
 
 
 class Settings(BaseSettings):
@@ -21,7 +30,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://attendify:attendify@localhost:5432/attendify"
 
-    secret_key: SecretStr = Field(min_length=32)
+    # May be left empty in development, see _check.
+    secret_key: SecretStr = SecretStr("")
     access_token_minutes: int = 480
     verification_code_minutes: int = 10
     reset_token_minutes: int = 15
@@ -54,9 +64,34 @@ class Settings(BaseSettings):
             path = getattr(self, name)
             if not path.is_absolute():
                 setattr(self, name, BACKEND_DIR / path)
+        key = self.secret_key.get_secret_value()
         if self.environment == "production" and not self.smtp_server:
             raise ValueError("SMTP_SERVER must be set in production")
+        if not key and self.environment == "development":
+            logger.warning("SECRET_KEY is not set: using a temporary one. Everyone is logged out on restart.")
+            self.secret_key = SecretStr(secrets.token_urlsafe(48))
+        elif len(key) < 32:
+            raise ValueError("SECRET_KEY must have at least 32 characters")
         return self
+
+    def allows_origin(self, origin: str | None) -> bool:
+        """Whether pages from another address may call this app.
+
+        In development that includes any port on this computer, so that the
+        pages also work from an editor's preview server such as Live Server.
+        """
+        if not origin:
+            return True
+        if origin in self.cors_origins:
+            return True
+        return self.environment == "development" and bool(LOCAL_ORIGIN.fullmatch(origin))
+
+    def allows_socket(self, origin: str | None, environ: dict) -> bool:
+        """The same for Socket.IO, which also asks about pages from this app itself."""
+        if self.allows_origin(origin):
+            return True
+        hosts = {environ.get("HTTP_HOST"), environ.get("HTTP_X_FORWARDED_HOST"), urlsplit(self.public_url).netloc}
+        return urlsplit(origin or "").netloc in hosts
 
 
 @lru_cache

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance - Attendify</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <header class="site-header" id="header"></header>
+  <main>
+    <p class="back"><a id="back" href="dashboard.html">Back to the class</a></p>
+    <div class="page-head">
+      <div><h1 id="title">Loading</h1><p id="about" class="muted"></p></div>
+      <button class="button danger" id="end" hidden>End session</button>
+    </div>
+    <div class="session" id="layout">
+      <section id="media" hidden>
+        <div id="faceView" hidden>
+          <div class="camera"><video id="video" playsinline muted></video><canvas id="overlay"></canvas><p id="cameraMessage"></p></div>
+          <div class="under-media"><p id="scanStatus" role="status"></p><button class="link small" id="switchCamera">Switch camera</button></div>
+          <p id="connection" class="connection small"></p>
+        </div>
+        <div id="qrView" hidden>
+          <div class="qr"><img id="qrImage" alt="QR code to check in"></div>
+          <p id="qrStatus" class="under-media"></p>
+        </div>
+      </section>
+      <section>
+        <p class="count" id="count"></p>
+        <input type="search" id="search" placeholder="Find a student by name or ID" aria-label="Find a student">
+        <ul class="roster" id="roster"></ul>
+      </section>
+    </div>
+  </main>
+  <script src="vendor/socket.io.min.js"></script>
+  <script type="module" src="scripts/session.js"></script>
+</body>
+</html>

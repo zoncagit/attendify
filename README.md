@@ -13,7 +13,7 @@ OpenCV, and plain HTML, CSS and JavaScript.
 ## Run it with Docker
 
 ```sh
-cp backend/.env.example backend/.env    # then set SECRET_KEY
+cp backend/.env.example backend/.env
 docker compose up --build
 ```
 
@@ -30,13 +30,25 @@ You need Python 3.12 and PostgreSQL with
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env                                # then set SECRET_KEY
-alembic upgrade head
+cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
 The app serves the pages, the API (`/api/v1`, documented at `/docs`) and
-Socket.IO, so there is no separate frontend server.
+Socket.IO, so there is no separate frontend server. It updates the database
+tables when it starts. The pages also work from an editor's preview server, such
+as Live Server on ports 5500 to 5599, while the app runs on port 8000.
+
+## If something doesn't connect
+
+| What you see | What to do |
+| --- | --- |
+| "Could not reach the server" | Start the app. The message names the address it tried. |
+| The app stops with "Could not open the database" | Start PostgreSQL, install pgvector, check `DATABASE_URL`. |
+| "The server could not load the recognition model" | Check `FACE_MODEL_PATH`. The reason is in the app's log, and `/health` shows the state. |
+| The camera doesn't start on a phone | Browsers only allow the camera over HTTPS or on localhost. |
+| "Cannot connect to the server. Retrying" behind a proxy | Forward WebSockets and the `Host` header, and set `PUBLIC_URL`. |
+| "Face found, but not recognised" | The connection works. The model's distance is above `FACE_THRESHOLD`. |
 
 If you create the database yourself, enabling pgvector takes a superuser: run
 `CREATE EXTENSION vector;` once, or let a superuser run the migration.

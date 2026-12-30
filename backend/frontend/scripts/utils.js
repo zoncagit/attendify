@@ -53,7 +53,7 @@ const utils = {
     try {
       response = await fetch(`${CONFIG.API_URL}/api/v1${path}`, { method, headers, body });
     } catch {
-      throw new Error('Could not reach the server. Please check your connection.');
+      throw new Error(`Could not reach the server at ${CONFIG.API_URL || window.location.origin}. Is it running?`);
     }
     if (response.ok) {
       if (raw) return response;
@@ -69,71 +69,40 @@ const utils = {
     throw error;
   },
 
-  showNotification(message, type = 'success', duration = 5000) {
-    let container = document.querySelector('.notification-container');
-    if (!container) {
-      container = document.createElement('div');
-      container.className = 'notification-container';
-      document.body.appendChild(container);
+  /** Show a short message in the corner of the page. */
+  notify(message, failed = false) {
+    let list = document.getElementById('messages');
+    if (!list) {
+      list = document.createElement('div');
+      list.id = 'messages';
+      list.setAttribute('role', 'status');
+      document.body.appendChild(list);
     }
-    const icons = { success: 'check-circle', error: 'exclamation-circle', warning: 'exclamation-triangle' };
-    const notification = document.createElement('div');
-    notification.className = `notification ${type}`;
-    notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
-    notification.innerHTML = `
-      <i class="fas fa-${icons[type] || 'info-circle'}"></i>
-      <span class="notification-text">${esc(message)}</span>
-      <button class="notification-close" aria-label="Close notification"><i class="fas fa-times"></i></button>`;
-    container.appendChild(notification);
-    requestAnimationFrame(() => notification.classList.add('show'));
-
-    const remove = () => {
-      notification.classList.remove('show');
-      setTimeout(() => notification.remove(), 300);
-    };
-    notification.querySelector('button').addEventListener('click', remove);
-    setTimeout(remove, duration);
+    const item = document.createElement('p');
+    item.textContent = message;
+    item.classList.toggle('failed', failed);
+    list.appendChild(item);
+    setTimeout(() => item.remove(), 5000);
   },
 
   showError(error) {
     // After a 401 the page is already on its way to the login screen.
-    if (error.status !== 401) this.showNotification(error.message, 'error');
+    if (error.status !== 401) this.notify(error.message, true);
   },
 
   async copy(text) {
     try {
       await navigator.clipboard.writeText(text);
-      this.showNotification('Copied to clipboard', 'success', 2000);
+      this.notify(`Copied ${text}`);
     } catch {
-      this.showNotification(`Could not copy. The code is ${text}`, 'warning');
+      this.notify(`Your browser blocked copying. The code is ${text}`, true);
     }
   },
-
-  validateEmail: (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
 };
 
 export default utils;
 
-export function openModal(id) {
-  const modal = document.getElementById(id);
-  modal.closest('.modal-overlay').classList.add('active');
-  modal.classList.add('active');
-  modal.querySelector('input')?.focus();
-}
-
-export function closeModals() {
-  document.querySelectorAll('.modal-overlay, .modal').forEach((el) => el.classList.remove('active'));
-}
-
-/** Close modals with [data-close] buttons, a click outside, or Escape. */
-export function setupModals() {
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]') || e.target.classList.contains('modal-overlay')) closeModals();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModals();
-  });
-}
+export const byId = (id) => document.getElementById(id);
 
 /** Run an action from a button: block double clicks and show errors. */
 export async function runAction(button, action) {
@@ -145,4 +114,59 @@ export async function runAction(button, action) {
   } finally {
     button.disabled = false;
   }
+}
+
+/** Handle a form with an async action. Errors are shown in its [data-error] element. */
+export function onSubmit(form, action) {
+  const errorBox = form.querySelector('[data-error]');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const button = e.submitter ?? form.querySelector('button:not([type="button"])');
+    errorBox.hidden = true;
+    button.disabled = true;
+    try {
+      await action(form.elements);
+    } catch (error) {
+      errorBox.textContent = error.message;
+      errorBox.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+/** The same for a form in a dialog, which closes when the action succeeds. */
+export function onDialogSubmit(dialog, action) {
+  const form = dialog.querySelector('form');
+  onSubmit(form, async (fields) => {
+    await action(fields);
+    dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    form.reset();
+    form.querySelector('[data-error]').hidden = true;
+  });
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog || e.target.closest('[data-close]')) dialog.close();
+  });
+}
+
+/** Ask before doing something that can't be undone. */
+export function confirmAction({ title, text, label }, action) {
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = `
+    <form class="stack">
+      <h2></h2><p></p><p class="error" data-error hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close>Cancel</button>
+        <button class="button danger"></button>
+      </div>
+    </form>`;
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('p').textContent = text;
+  dialog.querySelector('.danger').textContent = label;
+  document.body.appendChild(dialog);
+  onDialogSubmit(dialog, action);
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.showModal();
 }

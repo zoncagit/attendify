@@ -16,6 +16,7 @@ from app.models import (
     FaceEmbedding,
     User,
 )
+from app.services.face import current_model_id
 
 
 def not_found(what: str) -> HTTPException:
@@ -44,6 +45,17 @@ def roster_filter(session: AttendanceSession):
     if session.group_id is not None:
         conditions.append(ClassUser.group_id == session.group_id)
     return conditions
+
+
+def with_face(db: Session, class_id: int) -> set[int]:
+    """Students of a class who have set up their face for the current model."""
+    return set(
+        db.scalars(
+            select(FaceEmbedding.user_id)
+            .join(ClassUser, ClassUser.user_id == FaceEmbedding.user_id)
+            .where(ClassUser.class_id == class_id, FaceEmbedding.model_id == current_model_id())
+        )
+    )
 
 
 def on_roster(db: Session, session: AttendanceSession, user_id: int) -> bool:
@@ -116,8 +128,12 @@ def end_session(db: Session, session: AttendanceSession) -> None:
 
 def match_face(
     db: Session, session: AttendanceSession, embedding, model_id: str, threshold: float, margin: float
-) -> tuple[User, float] | None:
-    """The student on the session's roster whose face matches, if it is clear who."""
+) -> tuple[User | None, float | None]:
+    """The student on the session's roster whose face matches, and the smallest distance found.
+
+    The student is None if nobody is close enough or if it isn't clear who it is.
+    The distance is None if nobody on the roster has set up their face.
+    """
     distance = func.min(FaceEmbedding.embedding.l2_distance(embedding)).label("distance")
     rows = db.execute(
         select(FaceEmbedding.user_id, distance)
@@ -127,8 +143,11 @@ def match_face(
         .order_by(distance)
         .limit(2)
     ).all()
-    if not rows or rows[0].distance > threshold:
-        return None
+    if not rows:
+        return None, None
+    best = float(rows[0].distance)
+    if best > threshold:
+        return None, best
     if len(rows) > 1 and rows[1].distance - rows[0].distance < margin:
-        return None
-    return db.get(User, rows[0].user_id), float(rows[0].distance)
+        return None, best
+    return db.get(User, rows[0].user_id), best

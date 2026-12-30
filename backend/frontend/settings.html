@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings - Attendify</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <header class="site-header" id="header"></header>
+  <main class="narrow">
+    <h1>Settings</h1>
+    <section class="section">
+      <header><h2>Your account</h2></header>
+      <form id="profile" class="stack">
+        <dl class="facts"><dt>Email</dt><dd id="email"></dd><dt>ID</dt><dd id="userId"></dd></dl>
+        <div class="pair">
+      <div class="field">
+        <label for="name">First name</label>
+        <input type="text" id="name" name="name" maxlength="50" required>
+      </div>
+      <div class="field">
+        <label for="prenom">Last name</label>
+        <input type="text" id="prenom" name="prenom" maxlength="50" required>
+      </div>
+        </div>
+        <p class="error" data-error role="alert" hidden></p>
+        <div><button class="button">Save name</button></div>
+      </form>
+    </section>
+    <section class="section stack">
+      <h2>Your face</h2>
+      <p id="faceStatus"></p>
+      <p class="muted">Attendify stores numbers that describe your face, not photos. They are only used to check you in.</p>
+      <div class="row"><a class="button" id="setupFace" href="face-setup.html">Set up your face</a><button class="button danger" id="deleteFace" hidden>Delete face data</button></div>
+    </section>
+  </main>
+  <script type="module" src="scripts/settings.js"></script>
+</body>
+</html>

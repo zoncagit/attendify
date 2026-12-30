@@ -86,3 +86,10 @@ def test_qr_token_is_not_an_access_token(client, classroom):
 def test_production_needs_smtp():
     with pytest.raises(ValidationError):
         Settings(_env_file=None, environment="production", secret_key="x" * 32, smtp_server="")
+
+
+def test_secret_key_rules():
+    assert len(Settings(_env_file=None, secret_key="").secret_key.get_secret_value()) >= 32
+    for environment, key in (("development", "short"), ("production", "")):
+        with pytest.raises(ValidationError):
+            Settings(_env_file=None, environment=environment, secret_key=key, smtp_server="mail")
